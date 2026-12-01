@@ -11,6 +11,7 @@ import org.springframework.context.annotation.Import;
 import org.springframework.messaging.simp.SimpMessagingTemplate;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import son.suck.muzik.domain.*;
+import son.suck.muzik.service.MafiaPhaseService;
 import son.suck.muzik.service.MafiaPlayService;
 import son.suck.muzik.service.MafiaRoomService;
 import son.suck.muzik.service.MafiaRoomServiceImpl;
@@ -64,6 +65,8 @@ class MafiaJoinLatencyTest {
     SimpMessagingTemplate messagingTemplate;
     @MockitoBean
     MafiaPlayService mafiaPlayService;
+    @MockitoBean
+    MafiaPhaseService mafiaPhaseService;
 
     private volatile Object lastParticipantsBroadcast;
 

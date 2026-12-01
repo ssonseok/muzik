@@ -148,6 +148,11 @@ public class MafiaPhaseServiceImpl implements MafiaPhaseService {
         }
     }
 
+    /** 해당 방에 예약된 단계 타이머가 있는지 (테스트·모니터링용) */
+    boolean hasTimer(Long roomId) {
+        return roomTimers.containsKey(roomId);
+    }
+
     private void scheduleNextPhase(Long roomId, int seconds, Runnable task) {
         stopTimer(roomId);
         ScheduledFuture<?> future = taskScheduler.schedule(task, Instant.now().plusSeconds(seconds));

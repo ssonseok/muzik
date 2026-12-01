@@ -258,6 +258,20 @@ public class GamePlayServiceImpl implements GamePlayService {
         return message;
     }
 
+    /**
+     * 게임 도중 모두 나가 방이 삭제된 경우, 정상 종료 경로(마지막 곡/스킵)를 거치지 않으므로
+     * 진행 중 게임이 메모리에 계속 남는다 -> 방 삭제 이벤트에서 호출해 정리
+     */
+    @Override
+    public void closeGame(Long roomId) {
+        activeGames.remove(roomId);
+    }
+
+    /** 진행 중인 게임 수 (테스트·모니터링용) */
+    int activeGameCount() {
+        return activeGames.size();
+    }
+
     @Transactional
     public void saveGameHistory(Long roomId, List<GameResultSaveDto> resultsDto) {
         // 방 정보 조회 (장르 추출)

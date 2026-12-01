@@ -13,4 +13,6 @@ public interface GamePlayService {
     ChatMessageDto processStart(ChatMessageDto message);
     ChatMessageDto processSkip(ChatMessageDto message);
     void saveGameHistory(Long roomId, List<GameResultSaveDto> resultsDto);
+    // 방이 삭제되면 메모리에 남은 진행 중 게임(문제 목록·라운드·스킵 투표) 정리
+    void closeGame(Long roomId);
 }
