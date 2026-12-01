@@ -36,12 +36,12 @@ class RoomTypeTest {
 
     private static GameRoom mafiaRoom(int capacity) {
         return GameRoom.miniGameRoomBuilder()
-                .roomName("r").maxPlayers(capacity).roomStatus("WAITING").roomType(RoomType.mafia).build();
+                .roomName("r").maxPlayers(capacity).roomType(RoomType.mafia).build();
     }
 
     private static GameRoom muzikRoom(int capacity) {
         return GameRoom.builder()
-                .roomName("r").maxPlayers(capacity).roomStatus("WAITING")
+                .roomName("r").maxPlayers(capacity)
                 .genre("KPOP").startYear(2000).endYear(2024).musicCount(5).build();
     }
 }

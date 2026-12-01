@@ -28,7 +28,6 @@ public final class Fixtures {
         GameRoom room = GameRoom.builder()
                 .roomName("room")
                 .maxPlayers(8)
-                .roomStatus("WAITING")
                 .genre("KPOP")
                 .startYear(2000)
                 .endYear(2024)

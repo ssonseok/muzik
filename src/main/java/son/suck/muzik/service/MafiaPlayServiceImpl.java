@@ -9,6 +9,7 @@ import son.suck.muzik.domain.GameParticipant;
 import son.suck.muzik.domain.GamePhase;
 import son.suck.muzik.domain.GameRoom;
 import son.suck.muzik.domain.Mafia_Role;
+import son.suck.muzik.domain.RoomStatus;
 import son.suck.muzik.dto.MafiaExecutionVoteRequestDto;
 import son.suck.muzik.dto.MafiaNightActionRequestDto;
 import son.suck.muzik.dto.MafiaVoteRequestDto;
@@ -473,7 +474,7 @@ public class MafiaPlayServiceImpl implements MafiaPlayService {
         // 게임 종료 상태 변경
         // ============================
 
-        room.updateStatus("END");
+        room.updateStatus(RoomStatus.END);
         room.updatePhase(GamePhase.END);
 
         gameRoomRepository.save(room);

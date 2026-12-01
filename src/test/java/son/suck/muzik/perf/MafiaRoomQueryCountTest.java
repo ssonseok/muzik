@@ -73,7 +73,6 @@ class MafiaRoomQueryCountTest {
         GameRoom room = GameRoom.miniGameRoomBuilder()
                 .roomName("perf")
                 .maxPlayers(ROOM_SIZE_AFTER_JOIN)
-                .roomStatus("WAITING")
                 .roomType(RoomType.mafia)
                 .build();
         em.persist(room);
@@ -166,7 +165,7 @@ class MafiaRoomQueryCountTest {
     void measureLobbyList() {
         for (int r = 0; r < 20; r++) {
             GameRoom room = GameRoom.miniGameRoomBuilder()
-                    .roomName("lobby" + r).maxPlayers(8).roomStatus("WAITING").roomType(RoomType.mafia).build();
+                    .roomName("lobby" + r).maxPlayers(8).roomType(RoomType.mafia).build();
             em.persist(room);
             for (int i = 0; i < 4; i++) {
                 em.persist(GameParticipant.builder().user(newUser("l" + r + "_" + i)).gameRoom(room).isHost(i == 0).build());

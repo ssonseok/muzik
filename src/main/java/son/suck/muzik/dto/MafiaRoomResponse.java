@@ -2,6 +2,7 @@ package son.suck.muzik.dto;
 
 import lombok.Getter;
 import son.suck.muzik.domain.GameRoom;
+import son.suck.muzik.domain.RoomStatus;
 import son.suck.muzik.domain.RoomType;
 
 @Getter
@@ -11,7 +12,7 @@ public class MafiaRoomResponse {
     private String roomName;
     private int currentPlayers;
     private int maxPlayers;
-    private String roomStatus;
+    private RoomStatus roomStatus;
     private RoomType roomType; // MAFIA
 
     private int nightTime = 25;//밤

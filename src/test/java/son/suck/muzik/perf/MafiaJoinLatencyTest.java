@@ -80,7 +80,7 @@ class MafiaJoinLatencyTest {
 
         GameRoom room = GameRoom.miniGameRoomBuilder()
                 .roomName(prefix + "room").maxPlayers(ROOM_SIZE_AFTER_JOIN)
-                .roomStatus("WAITING").roomType(RoomType.mafia).build();
+                .roomType(RoomType.mafia).build();
         em.persist(room);
         Long roomId = room.getId();
 

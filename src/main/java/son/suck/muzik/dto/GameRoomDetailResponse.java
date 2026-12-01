@@ -3,6 +3,7 @@ package son.suck.muzik.dto;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import son.suck.muzik.domain.GameRoom;
+import son.suck.muzik.domain.RoomStatus;
 
 import java.util.List;
 import java.util.stream.Collectors;
@@ -14,7 +15,7 @@ public class GameRoomDetailResponse {
     private Long roomId;
     private String roomName;
     private int maxPlayers;
-    private String roomStatus;
+    private RoomStatus roomStatus;
     private String genre;
     private int startYear;
     private int endYear;

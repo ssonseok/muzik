@@ -39,7 +39,6 @@ public class GameRoomServiceImpl implements GameRoomService {
         GameRoom gameRoom = GameRoom.builder()
                 .roomName(request.getRoomName())
                 .maxPlayers(request.getMaxPlayers())
-                .roomStatus("WAITING")
                 .password(request.getPassword())
                 .genre(request.getGenre())
                 .startYear(request.getStartYear())
@@ -66,11 +65,11 @@ public class GameRoomServiceImpl implements GameRoomService {
     }
 
     /**
-     * 2. 대기실 "WAITING" 방 목록 조회
+     * 2. 대기실(WAITING) 방 목록 조회
      */
     @Override
     public List<GameRoomResponse> getWaitingRooms() {
-        return gameRoomRepository.findByRoomTypeAndRoomStatusOrderByIdDesc(RoomType.muzik,"WAITING").stream()
+        return gameRoomRepository.findByRoomTypeAndRoomStatusOrderByIdDesc(RoomType.muzik,RoomStatus.WAITING).stream()
                 .map(GameRoomResponse::new)
                 .collect(Collectors.toList());
     }
@@ -84,7 +83,7 @@ public class GameRoomServiceImpl implements GameRoomService {
         GameRoom gameRoom = gameRoomRepository.findById(roomId)
                 .orElseThrow(() -> new IllegalArgumentException("존재하지 않는 방입니다."));
 
-        if (!"WAITING".equals(gameRoom.getRoomStatus())) {
+        if (gameRoom.getRoomStatus() != RoomStatus.WAITING) {
             throw new IllegalStateException("이미 게임이 시작되었거나 입장할 수 없는 방입니다.");
         }
 

@@ -40,7 +40,6 @@ public class MafiaRoomServiceImpl implements MafiaRoomService {
                 .roomName(request.getRoomName())
                 .maxPlayers(request.getMaxPlayers())
                 .password(null)
-                .roomStatus("WAITING")
                 .roomType(RoomType.mafia)
                 .build();
 
@@ -60,7 +59,7 @@ public class MafiaRoomServiceImpl implements MafiaRoomService {
 
     @Override
     public List<MafiaRoomResponse> getRoomList() {
-        List<GameRoom> rooms = gameRoomRepository.findByRoomTypeAndRoomStatusOrderByIdDesc(RoomType.mafia, "WAITING");
+        List<GameRoom> rooms = gameRoomRepository.findByRoomTypeAndRoomStatusOrderByIdDesc(RoomType.mafia, RoomStatus.WAITING);
 
         return rooms.stream()
                 .map(MafiaRoomResponse::new)
@@ -76,7 +75,7 @@ public class MafiaRoomServiceImpl implements MafiaRoomService {
         Users user = usersRepository.findById(userId)
                 .orElseThrow(() -> new IllegalArgumentException("존재하지 않는 회원입니다."));
 
-        if (!"WAITING".equals(gameRoom.getRoomStatus())) {
+        if (gameRoom.getRoomStatus() != RoomStatus.WAITING) {
             throw new IllegalStateException("이미 게임이 시작되었거나 종료된 방입니다.");
         }
 
@@ -160,14 +159,14 @@ public class MafiaRoomServiceImpl implements MafiaRoomService {
             throw new IllegalStateException("방장만 게임을 시작할 수 있습니다.");
         }
 
-        if (!"WAITING".equals(gameRoom.getRoomStatus())) {
+        if (gameRoom.getRoomStatus() != RoomStatus.WAITING) {
             throw new IllegalStateException("이미 게임이 시작되었거나 대기 중이 아닌 방입니다.");
         }
 
         int totalPlayers = gameRoom.getParticipants().size();
         gameRoom.getRoomType().validateStartPlayers(totalPlayers);
 
-        gameRoom.updateStatus("PLAYING");
+        gameRoom.updateStatus(RoomStatus.PLAYING);
 
         assignRolesToParticipants(
                 gameRoom.getParticipants(),
@@ -284,7 +283,7 @@ public class MafiaRoomServiceImpl implements MafiaRoomService {
             );
         }
 
-        if (!"END".equals(gameRoom.getRoomStatus())) {
+        if (gameRoom.getRoomStatus() != RoomStatus.END) {
             throw new IllegalStateException(
                     "종료된 게임만 다시 시작할 수 있습니다."
             );
@@ -292,7 +291,7 @@ public class MafiaRoomServiceImpl implements MafiaRoomService {
 
         gameRoom.getRoomType().validateStartPlayers(gameRoom.getParticipants().size());
 
-        gameRoom.updateStatus("WAITING");
+        gameRoom.updateStatus(RoomStatus.WAITING);
         gameRoom.updatePhase(GamePhase.WAITING);
 
         for (GameParticipant participant : gameRoom.getParticipants()) {
