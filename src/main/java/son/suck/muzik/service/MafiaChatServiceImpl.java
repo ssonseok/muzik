@@ -105,9 +105,14 @@ public class MafiaChatServiceImpl implements MafiaChatService {
         message.setSenderId(userId);
         message.setSenderName( participant.getUser().getNickname() );
 
-        messagingTemplate.convertAndSend(
-                "/sub/room/" + roomId + "/mafia-chat",
-                message
-        );
+        // 방 채널이 아닌, "지금 이 순간 마피아인 사람"에게만 개인 전송
+        // -> 다시하기로 역할이 바뀌면 이전 마피아는 더 이상 받지 못함
+        gameParticipantRepository.findByGameRoomIdWithUser(roomId).stream()
+                .filter(p -> p.getMafiaRole() == Mafia_Role.MAFIA)
+                .forEach(mafia -> messagingTemplate.convertAndSendToUser(
+                        String.valueOf(mafia.getUser().getId()),
+                        "/queue/mafia-chat",
+                        message
+                ));
     }
 }

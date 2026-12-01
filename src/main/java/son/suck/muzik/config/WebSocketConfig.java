@@ -21,7 +21,7 @@ import org.springframework.web.socket.config.annotation.WebSocketMessageBrokerCo
 public class WebSocketConfig implements WebSocketMessageBrokerConfigurer {
 
     private final JwtTokenProvider jwtTokenProvider;
-    private final MafiaWebSocketInterceptor mafiaWebSocketInterceptor;
+    private final StompAuthorizationInterceptor stompAuthorizationInterceptor;
 
     @Override
     public void registerStompEndpoints(StompEndpointRegistry registry) {
@@ -33,7 +33,9 @@ public class WebSocketConfig implements WebSocketMessageBrokerConfigurer {
     @Override
     public void configureMessageBroker(MessageBrokerRegistry registry) {
         registry.setApplicationDestinationPrefixes("/app");
-        registry.enableSimpleBroker("/topic", "/sub");
+        // /queue: 사용자별 개인 메시지 (마피아 채팅, 경찰 조사 결과, 군인 방패)
+        registry.enableSimpleBroker("/topic", "/sub", "/queue");
+        registry.setUserDestinationPrefix("/user");
     }
 
     @Override
@@ -70,14 +72,17 @@ public class WebSocketConfig implements WebSocketMessageBrokerConfigurer {
                                 accessor.getSessionAttributes()
                                         .put("userId", principal.getUserId());
                             }
+
+                            // 세션에 사용자를 묶어서 /user/queue/** 개인 메시지 전송이 가능하게 함
+                            accessor.setUser(new StompPrincipal(principal.getUserId()));
                         }
 
                         return message;
                     }
                 },
 
-                // 마피아 전용 SUBSCRIBE 검사
-                mafiaWebSocketInterceptor
+                // SEND 목적지 제한 + 방 채널 구독 권한 검사
+                stompAuthorizationInterceptor
         );
     }
 }
