@@ -8,12 +8,14 @@ import org.springframework.stereotype.Component;
 
 import java.security.Key;
 import java.util.Date;
+import java.util.Optional;
 
 @Component
 public class JwtTokenProvider {
 
     private final Key key;
     private final long expiration;
+    private final JwtParser parser;
 
     public JwtTokenProvider(
             @Value("${jwt.secret}") String secretKey,
@@ -21,6 +23,7 @@ public class JwtTokenProvider {
         byte[] keyBytes = Decoders.BASE64.decode(secretKey);
         this.key = Keys.hmacShaKeyFor(keyBytes);
         this.expiration = expiration;
+        this.parser = Jwts.parserBuilder().setSigningKey(key).build();
     }
 
     // 토큰 생성
@@ -37,27 +40,38 @@ public class JwtTokenProvider {
                 .compact();
     }
 
-    // 토큰에서 loginId 추출
-    public String getLoginId(String token) {
-        return Jwts.parserBuilder().setSigningKey(key).build()
-                .parseClaimsJws(token)
-                .getBody()
-                .getSubject();
-    }
-
-    // 토큰 유효성 검증
-    public boolean validateToken(String token) {
+    /**
+     * 토큰을 한 번만 파싱해서 서명·만료를 검증하고 Claims를 돌려준다.
+     * 유효하지 않으면 Optional.empty() (기존 validate + getLoginId + getUserId 3회 파싱을 1회로 통합)
+     */
+    public Optional<Claims> parseClaims(String token) {
+        if (token == null || token.isBlank()) {
+            return Optional.empty();
+        }
         try {
-            Jwts.parserBuilder().setSigningKey(key).build().parseClaimsJws(token);
-            return true;
+            return Optional.of(parser.parseClaimsJws(token).getBody());
         } catch (JwtException | IllegalArgumentException e) {
-            return false;
+            return Optional.empty();
         }
     }
-    public Long getUserId(String token) {
-        Claims claims = Jwts.parserBuilder().setSigningKey(key).build()
-                .parseClaimsJws(token)
-                .getBody();
-        return claims.get("userId", Long.class);
+
+    /**
+     * 유효한 토큰이면 인증 주체(UserPrincipal)를 돌려준다.
+     */
+    public Optional<UserPrincipal> getPrincipal(String token) {
+        return parseClaims(token)
+                .map(claims -> new UserPrincipal(
+                        claims.get("userId", Long.class),
+                        claims.getSubject()));
+    }
+
+    /**
+     * "Bearer xxx" 형식에서 토큰만 추출
+     */
+    public static String stripBearer(String bearerToken) {
+        if (bearerToken != null && bearerToken.startsWith("Bearer ")) {
+            return bearerToken.substring(7);
+        }
+        return null;
     }
 }

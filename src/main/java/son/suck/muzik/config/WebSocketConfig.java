@@ -4,6 +4,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.messaging.Message;
 import org.springframework.messaging.MessageChannel;
+import org.springframework.messaging.MessageDeliveryException;
 import org.springframework.messaging.simp.config.ChannelRegistration;
 import org.springframework.messaging.simp.config.MessageBrokerRegistry;
 import org.springframework.messaging.simp.stomp.StompCommand;
@@ -39,7 +40,7 @@ public class WebSocketConfig implements WebSocketMessageBrokerConfigurer {
     public void configureClientInboundChannel(
             ChannelRegistration registration) {
 
-        // 기존 JWT CONNECT 처리
+        // JWT CONNECT 처리: 유효한 토큰이 없으면 웹소켓 연결 자체를 거부
         registration.interceptors(
                 new ChannelInterceptor() {
 
@@ -58,26 +59,16 @@ public class WebSocketConfig implements WebSocketMessageBrokerConfigurer {
                                 StompCommand.CONNECT.equals(
                                         accessor.getCommand())) {
 
-                            String bearerToken =
-                                    accessor.getFirstNativeHeader(
-                                            "Authorization"
-                                    );
+                            String token = JwtTokenProvider.stripBearer(
+                                    accessor.getFirstNativeHeader("Authorization"));
 
-                            if (bearerToken != null &&
-                                    bearerToken.startsWith("Bearer ")) {
+                            UserPrincipal principal = jwtTokenProvider.getPrincipal(token)
+                                    .orElseThrow(() -> new MessageDeliveryException(
+                                            "유효하지 않거나 만료된 토큰입니다."));
 
-                                String token =
-                                        bearerToken.substring(7);
-
-                                Long userId =
-                                        jwtTokenProvider.getUserId(token);
-
-                                if (accessor.getSessionAttributes()
-                                        != null) {
-
-                                    accessor.getSessionAttributes()
-                                            .put("userId", userId);
-                                }
+                            if (accessor.getSessionAttributes() != null) {
+                                accessor.getSessionAttributes()
+                                        .put("userId", principal.getUserId());
                             }
                         }
 
