@@ -43,7 +43,7 @@ function sendFriendRequest() {
         body: JSON.stringify({ targetNickname: targetNickname })
     })
     .then(async response => {
-        const message = await response.text();
+        const message = response.ok ? await response.text() : await readErrorMessage(response);
         if (!response.ok) throw new Error(message || '친구 요청 실패');
         alert(message);
         document.getElementById('targetNickname').value = '';
@@ -96,7 +96,7 @@ function acceptFriendRequest(friendshipId) {
         headers: { 'Authorization': 'Bearer ' + token }
     })
     .then(async response => {
-        const message = await response.text();
+        const message = response.ok ? await response.text() : await readErrorMessage(response);
         if (!response.ok) throw new Error(message || '수락 실패');
         alert('친구 요청을 수락했습니다!');
         fetchReceivedRequests();

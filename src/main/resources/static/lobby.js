@@ -112,7 +112,7 @@ if (createRoomForm) {
                 alert(`방이 생성되었습니다!`);
                 window.location.href = `game.html?roomId=${roomResponse.roomId}`;
             } else {
-                const errorMsg = await response.text();
+                const errorMsg = await readErrorMessage(response);
                 alert("방 생성 실패: " + errorMsg);
             }
 
@@ -133,7 +133,7 @@ async function enterRoom(roomId) {
         if (response.ok) {
             window.location.href = `game.html?roomId=${roomId}`;
         } else {
-            const errorMsg = await response.text();
+            const errorMsg = await readErrorMessage(response);
             alert("입장 실패: " + errorMsg);
         }
 

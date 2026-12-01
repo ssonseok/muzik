@@ -20,7 +20,7 @@ function initSignupPage() {
                 body: JSON.stringify(signupData)
             });
 
-            const message = await response.text();
+            const message = response.ok ? await response.text() : await readErrorMessage(response);
 
             if (response.ok) {
                 alert('회원가입이 완료되었습니다! 로그인해 주세요.');
