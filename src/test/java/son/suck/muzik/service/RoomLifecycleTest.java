@@ -4,6 +4,7 @@ import jakarta.persistence.EntityManager;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.jdbc.AutoConfigureTestDatabase;
 import org.springframework.boot.test.autoconfigure.orm.jpa.DataJpaTest;
@@ -15,12 +16,16 @@ import son.suck.muzik.domain.*;
 import son.suck.muzik.dto.CreateRoomRequest;
 import son.suck.muzik.dto.GameRoomResponse;
 import son.suck.muzik.dto.MafiaCreateRoomRequestDto;
+import son.suck.muzik.dto.MafiaParticipantResponse;
 import son.suck.muzik.dto.MafiaRoomResponse;
 
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.*;
 
 /**
  * 노래퀴즈·마피아 방의 생성/입장/퇴장 동작 고정 테스트 (H2, 실제 JPA 흐름)
@@ -40,7 +45,8 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
         "logging.level.org.hibernate.engine.internal.StatisticalLoggingSessionEventListener=WARN"
 })
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
-@Import({GameRoomServiceImpl.class, MafiaRoomServiceImpl.class, UserActivityService.class, RoomService.class})
+@Import({GameRoomServiceImpl.class, MafiaRoomServiceImpl.class, UserActivityService.class, RoomService.class,
+        MuzikRoomEventListener.class, MafiaRoomEventListener.class})
 class RoomLifecycleTest {
 
     @Autowired
@@ -293,7 +299,80 @@ class RoomLifecycleTest {
         assertThatThrownBy(() -> mafia.leaveRoom(roomId, b)).isInstanceOf(IllegalArgumentException.class);
     }
 
+    // ===== 방송 (RoomChangedEvent -> 게임별 리스너) =====
+
+    @Test
+    @DisplayName("[노래퀴즈] 생성·입장·퇴장마다 로비 목록 방송, 인원 수는 방금 바뀐 값")
+    void muzikLobbyBroadcast() {
+        Long roomId = createMuzik(a, 4);
+        assertThat(lastLobbyPlayers(roomId)).isEqualTo(1);
+
+        muzik.enterRoom(roomId, b);
+        nextRequest();
+        assertThat(lastLobbyPlayers(roomId)).isEqualTo(2);
+
+        muzik.leaveRoom(roomId, b);
+        nextRequest();
+        assertThat(lastLobbyPlayers(roomId)).isEqualTo(1);
+
+        muzik.leaveRoom(roomId, a);
+        nextRequest();
+        assertThat(lastLobbyPlayers(roomId)).as("방 삭제 후 로비에서 사라짐").isNull();
+        verify(messagingTemplate, times(4)).convertAndSend(eq("/topic/lobby"), any(Object.class));
+    }
+
+    @Test
+    @DisplayName("[노래퀴즈] 이미 들어간 방 재입장은 방 구성이 그대로라 방송 없음")
+    void muzikRejoinNoBroadcast() {
+        Long roomId = createMuzik(a, 4);
+        clearInvocations(messagingTemplate);
+
+        muzik.enterRoom(roomId, a);
+
+        verifyNoInteractions(messagingTemplate);
+    }
+
+    @Test
+    @DisplayName("[마피아] 입장·퇴장 시 방 참가자 목록 방송, 생성·방 삭제 때는 없음, 노래퀴즈 로비에는 영향 없음")
+    @SuppressWarnings("unchecked")
+    void mafiaParticipantsBroadcast() {
+        Long roomId = createMafia(a, 4);
+        verifyNoInteractions(messagingTemplate);
+
+        mafia.joinRoom(roomId, b);
+        nextRequest();
+        ArgumentCaptor<Object> payload = ArgumentCaptor.forClass(Object.class);
+        verify(messagingTemplate).convertAndSend(eq("/sub/room/" + roomId + "/participants"), payload.capture());
+        assertThat((List<MafiaParticipantResponse>) payload.getValue())
+                .extracting(MafiaParticipantResponse::getNickname).containsExactly("a", "b");
+
+        clearInvocations(messagingTemplate);
+        mafia.leaveRoom(roomId, a);
+        nextRequest();
+        verify(messagingTemplate).convertAndSend(eq("/sub/room/" + roomId + "/participants"), payload.capture());
+        assertThat((List<MafiaParticipantResponse>) payload.getValue())
+                .as("방장 위임 반영").singleElement()
+                .satisfies(p -> assertThat(p.isHost()).isTrue());
+
+        clearInvocations(messagingTemplate);
+        mafia.leaveRoom(roomId, b);
+        verifyNoInteractions(messagingTemplate);
+    }
+
     // ===== helpers =====
+
+    /** 마지막 로비 방송에서 해당 방의 인원 수 (방이 목록에 없으면 null) */
+    @SuppressWarnings("unchecked")
+    private Integer lastLobbyPlayers(Long roomId) {
+        ArgumentCaptor<Object> payload = ArgumentCaptor.forClass(Object.class);
+        verify(messagingTemplate, atLeastOnce()).convertAndSend(eq("/topic/lobby"), payload.capture());
+        List<GameRoomResponse> rooms = (List<GameRoomResponse>) payload.getValue();
+        return rooms.stream()
+                .filter(r -> r.getRoomId().equals(roomId))
+                .map(GameRoomResponse::getCurrentPlayers)
+                .findFirst()
+                .orElse(null);
+    }
 
     private Long createMuzik(Long host, int capacity) {
         CreateRoomRequest request = new CreateRoomRequest();

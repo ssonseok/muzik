@@ -3,7 +3,6 @@ package son.suck.muzik.service;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.ApplicationEventPublisher;
-import org.springframework.messaging.simp.SimpMessagingTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import son.suck.muzik.domain.*;
@@ -23,7 +22,6 @@ public class MafiaRoomServiceImpl implements MafiaRoomService {
     private final GameRoomRepository gameRoomRepository;
     private final GameParticipantRepository gameParticipantRepository;
     private final ApplicationEventPublisher eventPublisher;
-    private final SimpMessagingTemplate messagingTemplate;
     private final MafiaPlayService mafiaPlayService;
     private final UserActivityService userActivityService;
     private final RoomService roomService;
@@ -48,34 +46,17 @@ public class MafiaRoomServiceImpl implements MafiaRoomService {
                 .toList();
     }
 
+    // 입장·퇴장 후 참가자 목록 방송은 MafiaRoomEventListener 가 담당
     @Override
     @Transactional
     public void joinRoom(Long roomId, Long userId) {
-        if (roomService.join(roomId, userId)) {
-            broadcastParticipants(roomId);
-        }
-    }
-
-    /**
-     * 참가자 목록 자체를 방송 (1 쿼리)
-     * 기존: "UPDATE" 문자열만 보내서 방 인원 N명이 각자 GET /participants + GET /my-info 를 다시 호출
-     *       -> 12명 방 기준 입장 1회에 HTTP 24건, 쿼리 198개
-     * JPQL 조회 직전 자동 flush 로 방금 추가/삭제/방장 위임된 내용이 반영된 목록을 보낸다.
-     */
-    private void broadcastParticipants(Long roomId) {
-        messagingTemplate.convertAndSend(
-                "/sub/room/" + roomId + "/participants",
-                getParticipants(roomId)
-        );
+        roomService.join(roomId, userId);
     }
 
     @Override
     @Transactional
     public void leaveRoom(Long roomId, Long userId) {
-        boolean roomDeleted = roomService.leave(roomId, userId);
-        if (!roomDeleted) {
-            broadcastParticipants(roomId);
-        }
+        roomService.leave(roomId, userId);
     }
 
     @Override

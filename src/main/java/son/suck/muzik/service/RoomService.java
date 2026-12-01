@@ -1,12 +1,14 @@
 package son.suck.muzik.service;
 
 import lombok.RequiredArgsConstructor;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import son.suck.muzik.domain.*;
 import son.suck.muzik.repository.GameParticipantRepository;
 import son.suck.muzik.repository.GameRoomRepository;
 import son.suck.muzik.repository.UsersRepository;
+import son.suck.muzik.service.RoomChangedEvent.Change;
 
 import java.util.List;
 
@@ -25,6 +27,7 @@ public class RoomService {
     private final GameParticipantRepository gameParticipantRepository;
     private final UsersRepository usersRepository;
     private final UserActivityService userActivityService;
+    private final ApplicationEventPublisher eventPublisher;
 
     /** 방 저장 + 방장 입장 (방 설정은 게임별 서비스가 만들어서 넘김) */
     @Transactional
@@ -32,13 +35,16 @@ public class RoomService {
         Users host = findUser(hostUserId);
 
         GameRoom saved = gameRoomRepository.save(room);
-        gameParticipantRepository.save(GameParticipant.builder()
+        GameParticipant hostParticipant = gameParticipantRepository.save(GameParticipant.builder()
                 .user(host)
                 .gameRoom(saved)
                 .isHost(true)
                 .build());
+        // 같은 트랜잭션에서 방송하는 로비 목록이 이 방의 인원을 1명으로 보도록 컬렉션에도 반영
+        saved.getParticipants().add(hostParticipant);
         userActivityService.enterRoom(hostUserId, saved.getId());
 
+        publish(saved, Change.CREATED, false);
         return saved;
     }
 
@@ -77,6 +83,7 @@ public class RoomService {
         room.getParticipants().add(participant);
         userActivityService.enterRoom(userId, roomId);
 
+        publish(room, Change.JOINED, false);
         return true;
     }
 
@@ -101,13 +108,24 @@ public class RoomService {
 
         if (room.getParticipants().isEmpty()) {
             gameRoomRepository.delete(room);
+            publish(room, Change.LEFT, true);
             return true;
         }
 
         if (target.isHost()) {
             room.getParticipants().get(0).updateHost(true);
         }
+        publish(room, Change.LEFT, false);
         return false;
+    }
+
+    /**
+     * 같은 트랜잭션 안에서 리스너가 실행된다 (리스너의 조회는 자동 flush 로 방금 바뀐 내용을 본다).
+     * 커밋 후 방송(@TransactionalEventListener)은 롤백되는 테스트 트랜잭션에서 실행되지 않아
+     * 방송 내용·쿼리 수를 검증할 수 없으므로 기존 마피아 방송과 같은 방식을 유지했다.
+     */
+    private void publish(GameRoom room, Change change, boolean roomDeleted) {
+        eventPublisher.publishEvent(new RoomChangedEvent(room.getId(), room.getRoomType(), change, roomDeleted));
     }
 
     private boolean isParticipant(GameRoom room, Long userId) {
