@@ -68,8 +68,91 @@ window.fetch = async function (input, init) {
     return response;
 };
 
-// 로그아웃 공통 함수: 서버 접속 상태 OFFLINE 처리 후 토큰 삭제
+// =====================================================
+// 접속 상태(Presence) 연결
+// 서버는 "웹소켓이 열려 있는지"로 온라인 여부를 판단한다.
+// 자체 웹소켓이 없는 페이지(게임 메뉴, 마피아 로비, 친구, 마이페이지)도 온라인으로 보이도록
+// 구독 없는 가벼운 STOMP 연결을 하나 열어둔다.
+// 자체 웹소켓이 있는 페이지(lobby, game, mafiaRoom)는 스크립트 맨 위에서
+// window.HAS_OWN_SOCKET = true 로 선언해 중복 연결을 막는다.
+// =====================================================
+
+let presenceClient = null;
+let presenceReconnectTimer = null;
+let presenceStopped = false;
+
+function loadScript(src) {
+    return new Promise((resolve, reject) => {
+        const script = document.createElement('script');
+        script.src = src;
+        script.onload = resolve;
+        script.onerror = reject;
+        document.head.appendChild(script);
+    });
+}
+
+async function ensureStompLibs() {
+    if (typeof SockJS === 'undefined') {
+        await loadScript('https://cdnjs.cloudflare.com/ajax/libs/sockjs-client/1.6.1/sockjs.min.js');
+    }
+    if (typeof Stomp === 'undefined') {
+        await loadScript('https://cdnjs.cloudflare.com/ajax/libs/stomp.js/2.3.3/stomp.min.js');
+    }
+}
+
+async function startPresenceConnection() {
+    if (window.HAS_OWN_SOCKET || presenceClient || !isLoggedIn()) {
+        return;
+    }
+    presenceStopped = false;
+
+    try {
+        await ensureStompLibs();
+    } catch (e) {
+        console.error('접속 상태 연결 라이브러리 로드 실패:', e);
+        return;
+    }
+    if (presenceClient || presenceStopped) {
+        return;
+    }
+
+    const client = Stomp.over(new SockJS(`${SERVER_URL}/ws`));
+    client.debug = null;
+    presenceClient = client;
+
+    client.connect(
+        { 'Authorization': `Bearer ${localStorage.getItem('accessToken')}` },
+        function () { /* 연결만 유지 (구독 없음) */ },
+        function () {
+            // 연결 실패·끊김(서버 재시작 등) -> 로그인 상태면 5초 뒤 재연결
+            presenceClient = null;
+            if (!presenceStopped && isLoggedIn()) {
+                clearTimeout(presenceReconnectTimer);
+                presenceReconnectTimer = setTimeout(startPresenceConnection, 5000);
+            }
+        }
+    );
+}
+
+function stopPresenceConnection() {
+    presenceStopped = true;
+    clearTimeout(presenceReconnectTimer);
+    if (presenceClient) {
+        try {
+            presenceClient.disconnect();
+        } catch (e) {
+            // 이미 끊긴 연결
+        }
+        presenceClient = null;
+    }
+}
+
+// 페이지 스크립트가 모두 실행된 뒤(HAS_OWN_SOCKET 선언 이후) 시작
+window.addEventListener('load', startPresenceConnection);
+
+// 로그아웃 공통 함수: 접속 연결 종료 + 서버 접속 상태 OFFLINE 처리 후 토큰 삭제
 async function logoutUser() {
+    stopPresenceConnection();
     const token = localStorage.getItem('accessToken');
     if (token) {
         try {
