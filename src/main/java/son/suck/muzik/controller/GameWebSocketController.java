@@ -2,17 +2,15 @@ package son.suck.muzik.controller;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.context.event.EventListener;
 import org.springframework.messaging.handler.annotation.MessageMapping;
 import org.springframework.messaging.handler.annotation.Payload;
 import org.springframework.messaging.simp.SimpMessageHeaderAccessor;
 import org.springframework.messaging.simp.SimpMessageSendingOperations;
-import org.springframework.messaging.simp.stomp.StompHeaderAccessor;
 import org.springframework.stereotype.Controller;
-import org.springframework.web.socket.messaging.SessionDisconnectEvent;
 import son.suck.muzik.dto.ChatMessageDto;
 import son.suck.muzik.service.GamePlayService;
 import son.suck.muzik.service.GameRoomService;
+import son.suck.muzik.service.RoomLeaveScheduler;
 
 import java.util.Map;
 
@@ -24,6 +22,7 @@ public class GameWebSocketController {
     private final SimpMessageSendingOperations messagingTemplate;
     private final GamePlayService gamePlayService;
     private final GameRoomService gameRoomService;
+    private final RoomLeaveScheduler roomLeaveScheduler;
 
     /**
      * 유저가 게임방 안에서 채팅/명령을 치면 수신하는 웹소켓 단일 창구
@@ -46,6 +45,9 @@ public class GameWebSocketController {
 
         // 방 입장 (ENTER)
         if ("ENTER".equals(message.getType())) {
+            // 새로고침 등으로 끊겼다가 유예 시간 안에 돌아온 경우 예약된 자동 퇴장 취소 (참가자 검증보다 먼저)
+            roomLeaveScheduler.cancelLeave(message.getRoomId(), userId);
+
             // 참가자 검증 + DB의 닉네임으로 sender 설정
             processedMessage = gamePlayService.processEnter(message);
 
@@ -86,36 +88,5 @@ public class GameWebSocketController {
         }
         return processedMessage;
     }
-    /**
-     * 유저가 브라우저 탭을 닫거나 네트워크가 끊겨 웹소켓 세션이 종료될 때 자동 실행
-     */
-    @EventListener
-    public void handleWebSocketDisconnectListener(SessionDisconnectEvent event) {
-        StompHeaderAccessor headerAccessor = StompHeaderAccessor.wrap(event.getMessage());
-
-        if (headerAccessor.getSessionAttributes() != null) {
-            Long roomId = (Long) headerAccessor.getSessionAttributes().get("roomId");
-            Long userId = (Long) headerAccessor.getSessionAttributes().get("userId");
-            String nickname = (String) headerAccessor.getSessionAttributes().get("nickname");
-
-            if (roomId != null && userId != null) {
-                log.info("[WebSocket] 유저 세션 끊김 감지 - RoomId: {}, Nickname: {}", roomId, nickname);
-
-                // 1. 기존 leaveRoom API 서비스 로직 재활용 (DB에서 참가자 삭제 및 방장 위임 등)
-                gameRoomService.leaveRoom(roomId, userId);
-
-                // 2. 퇴장 메세지를 해당 방 유저들에게 브로드캐스트
-                ChatMessageDto leaveNotice = new ChatMessageDto();
-                leaveNotice.setRoomId(roomId);
-                leaveNotice.setSender(nickname);
-                leaveNotice.setType("LEAVE");
-                leaveNotice.setMessage(nickname + "님의 연결이 끊어져 퇴장하셨습니다.");
-
-                messagingTemplate.convertAndSend("/topic/rooms/" + roomId, leaveNotice);
-
-                // 3. 로비 유저들에게도 변경된 방 목록 방송
-                messagingTemplate.convertAndSend("/topic/lobby", gameRoomService.getWaitingRooms());
-            }
-        }
-    }
+    // 연결 끊김 처리는 WebSocketEventListener 한 곳에서만 수행 (기존 중복 처리기 제거)
 }

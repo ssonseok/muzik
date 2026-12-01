@@ -3,29 +3,26 @@ package son.suck.muzik.config;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.event.EventListener;
-import org.springframework.messaging.simp.SimpMessagingTemplate;
 import org.springframework.messaging.simp.stomp.StompHeaderAccessor;
 import org.springframework.stereotype.Component;
-import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.socket.messaging.SessionConnectEvent;
-import org.springframework.web.socket.messaging.SessionConnectedEvent;
 import org.springframework.web.socket.messaging.SessionDisconnectEvent;
-import son.suck.muzik.dto.ChatMessageDto;
-import son.suck.muzik.dto.GameRoomDetailResponse;
-import son.suck.muzik.dto.GameRoomResponse;
-import son.suck.muzik.service.GameRoomService;
 import son.suck.muzik.service.PresenceService;
+import son.suck.muzik.service.RoomLeaveScheduler;
 
-import java.util.List;
+import java.util.Map;
 
+/**
+ * 웹소켓 연결/끊김 이벤트의 단일 처리 지점
+ * (기존에는 GameWebSocketController 에도 끊김 처리기가 있어 leaveRoom 이 두 번 호출됐음)
+ */
 @Slf4j
 @Component
 @RequiredArgsConstructor
 public class WebSocketEventListener {
 
-    private final GameRoomService gameRoomService;
-    private final SimpMessagingTemplate messagingTemplate;
     private final PresenceService presenceService;
+    private final RoomLeaveScheduler roomLeaveScheduler;
 
     /**
      * 웹소켓 연결 -> 접속 세션 등록 (메모리)
@@ -35,68 +32,37 @@ public class WebSocketEventListener {
     @EventListener
     public void handleWebSocketConnectListener(SessionConnectEvent event) {
         StompHeaderAccessor headerAccessor = StompHeaderAccessor.wrap(event.getMessage());
+        Map<String, Object> attributes = headerAccessor.getSessionAttributes();
+        Long userId = (attributes == null) ? null : (Long) attributes.get("userId");
 
-        if (headerAccessor.getSessionAttributes() != null) {
-            Long userId = (Long) headerAccessor.getSessionAttributes().get("userId");
-
-            if (userId != null) {
-                presenceService.connected(userId, headerAccessor.getSessionId());
-                log.info("웹소켓 연결 - 유저 ID: {}, 세션: {}", userId, headerAccessor.getSessionId());
-            }
+        if (userId != null) {
+            presenceService.connected(userId, headerAccessor.getSessionId());
         }
     }
 
+    /**
+     * 웹소켓 끊김
+     * 1) 접속 세션 해제 (PresenceService, 유예 시간 후 오프라인)
+     * 2) 노래퀴즈 방에 있던 세션이면 유예 시간 뒤 자동 퇴장 예약 (새로고침 시 재입장하면 취소)
+     *
+     * 기존: @Transactional 안에서 leaveRoom 예외를 catch -> rollback-only 로 다른 변경까지 롤백되던 문제
+     *       -> 이 리스너는 트랜잭션을 열지 않고, 퇴장은 서비스 자체 트랜잭션에서 처리
+     */
     @EventListener
-    @Transactional
     public void handleWebSocketDisconnectListener(SessionDisconnectEvent event) {
-        // 접속 세션 해제 (메모리, 트랜잭션과 무관하므로 아래 로직이 롤백돼도 항상 반영됨)
         presenceService.disconnected(event.getSessionId());
 
-        StompHeaderAccessor headerAccessor = StompHeaderAccessor.wrap(event.getMessage());
+        Map<String, Object> attributes = StompHeaderAccessor.wrap(event.getMessage()).getSessionAttributes();
+        if (attributes == null) {
+            return;
+        }
 
-        if (headerAccessor.getSessionAttributes() == null) return;
-
-        Long roomId = (Long) headerAccessor.getSessionAttributes().get("roomId");
-        Long userId = (Long) headerAccessor.getSessionAttributes().get("userId");
-        String nickname = (String) headerAccessor.getSessionAttributes().get("nickname");
-        String leaverName = (nickname != null) ? nickname : "참여자";
+        Long roomId = (Long) attributes.get("roomId");
+        Long userId = (Long) attributes.get("userId");
+        String nickname = (String) attributes.get("nickname");
 
         if (roomId != null && userId != null) {
-            log.info("비정상 연결 종료 감지 - Room ID: {}, User ID: {}", roomId, userId);
-
-            try {
-                // 방 퇴장 로직 (DB 삭제, 방장 위임, 빈 방 삭제)
-                gameRoomService.leaveRoom(roomId, userId);
-
-                // 방이 아직 남아있는지 확인 후 내부 방송
-                try {
-                    GameRoomDetailResponse roomDetail = gameRoomService.getRoomDetail(roomId);
-
-                    // 방 채팅창에 퇴장 알림
-                    ChatMessageDto leaveNotice = new ChatMessageDto();
-                    leaveNotice.setRoomId(roomId);
-                    leaveNotice.setType("LEAVE");
-                    leaveNotice.setMessage(leaverName + "님이 방을 나갔습니다.");
-                    messagingTemplate.convertAndSend("/topic/rooms/" + roomId, leaveNotice);
-
-                    //방 유저 목록  & 방장  표시 실시간 갱신용 방송
-                    messagingTemplate.convertAndSend("/topic/rooms/" + roomId + "/info", roomDetail);
-
-                } catch (IllegalArgumentException e) {
-                    // 마지막 사람이 나가서 방이 DB에서 삭제되었을 때 예외 처리 (정상 상황)
-                    log.info("모든 유저가 나가서 방이 정리되었습니다. Room ID: {}", roomId);
-                }
-
-                // 게임방 상황들
-                List<GameRoomResponse> updatedRooms = gameRoomService.getWaitingRooms();
-                messagingTemplate.convertAndSend("/topic/lobby", updatedRooms);
-
-            } catch (Exception e) {
-                log.error("자동 퇴장 처리 중 오류 발생: {}", e.getMessage());
-            }
+            roomLeaveScheduler.scheduleLeave(roomId, userId, nickname);
         }
-        // 기존: 여기서 DB 상태를 OFFLINE 으로 덮어씀
-        //  -> 페이지 이동(새 소켓 연결 후 옛 소켓 끊김)만 해도 OFFLINE, 탭 하나만 닫아도 OFFLINE 이 되던 원인
-        //  -> 이제 접속 여부는 PresenceService 가 세션 수 + 유예 시간으로 판단한다.
     }
 }
