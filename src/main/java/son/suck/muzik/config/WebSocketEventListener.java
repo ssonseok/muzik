@@ -10,12 +10,11 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.socket.messaging.SessionConnectEvent;
 import org.springframework.web.socket.messaging.SessionConnectedEvent;
 import org.springframework.web.socket.messaging.SessionDisconnectEvent;
-import son.suck.muzik.domain.UserStatus;
 import son.suck.muzik.dto.ChatMessageDto;
 import son.suck.muzik.dto.GameRoomDetailResponse;
 import son.suck.muzik.dto.GameRoomResponse;
-import son.suck.muzik.repository.UserStatusRepository;
 import son.suck.muzik.service.GameRoomService;
+import son.suck.muzik.service.PresenceService;
 
 import java.util.List;
 
@@ -26,10 +25,14 @@ public class WebSocketEventListener {
 
     private final GameRoomService gameRoomService;
     private final SimpMessagingTemplate messagingTemplate;
-    private final UserStatusRepository userStatusRepository;
+    private final PresenceService presenceService;
 
+    /**
+     * 웹소켓 연결 -> 접속 세션 등록 (메모리)
+     * 기존: DB 상태를 ONLINE 으로 덮어써서, 방 입장(IN_ROOM) 직후 게임 화면 소켓이 연결되면
+     *       IN_ROOM 이 ONLINE 으로 지워졌음 -> 이제 DB 활동 상태는 건드리지 않는다.
+     */
     @EventListener
-    @Transactional
     public void handleWebSocketConnectListener(SessionConnectEvent event) {
         StompHeaderAccessor headerAccessor = StompHeaderAccessor.wrap(event.getMessage());
 
@@ -37,9 +40,8 @@ public class WebSocketEventListener {
             Long userId = (Long) headerAccessor.getSessionAttributes().get("userId");
 
             if (userId != null) {
-                userStatusRepository.findByUserId(userId)
-                        .ifPresent(UserStatus::updateOnline);
-                log.info("웹소켓 연결 감지 - 유저 ID: {} [ONLINE]", userId);
+                presenceService.connected(userId, headerAccessor.getSessionId());
+                log.info("웹소켓 연결 - 유저 ID: {}, 세션: {}", userId, headerAccessor.getSessionId());
             }
         }
     }
@@ -47,6 +49,9 @@ public class WebSocketEventListener {
     @EventListener
     @Transactional
     public void handleWebSocketDisconnectListener(SessionDisconnectEvent event) {
+        // 접속 세션 해제 (메모리, 트랜잭션과 무관하므로 아래 로직이 롤백돼도 항상 반영됨)
+        presenceService.disconnected(event.getSessionId());
+
         StompHeaderAccessor headerAccessor = StompHeaderAccessor.wrap(event.getMessage());
 
         if (headerAccessor.getSessionAttributes() == null) return;
@@ -90,11 +95,8 @@ public class WebSocketEventListener {
                 log.error("자동 퇴장 처리 중 오류 발생: {}", e.getMessage());
             }
         }
-
-        if (userId != null) {
-            userStatusRepository.findByUserId(userId)
-                    .ifPresent(UserStatus::updateOffline);
-            log.info("웹소켓 연결 종료 - 유저 ID: {} [OFFLINE]", userId);
-        }
+        // 기존: 여기서 DB 상태를 OFFLINE 으로 덮어씀
+        //  -> 페이지 이동(새 소켓 연결 후 옛 소켓 끊김)만 해도 OFFLINE, 탭 하나만 닫아도 OFFLINE 이 되던 원인
+        //  -> 이제 접속 여부는 PresenceService 가 세션 수 + 유예 시간으로 판단한다.
     }
 }
