@@ -16,6 +16,8 @@ import son.suck.muzik.dto.MafiaParticipantResponse;
 import son.suck.muzik.service.MafiaPlayService;
 import son.suck.muzik.service.MafiaRoomService;
 import son.suck.muzik.service.MafiaRoomServiceImpl;
+import son.suck.muzik.service.MafiaRoomEventListener;
+import son.suck.muzik.service.RoomService;
 import son.suck.muzik.service.UserActivityService;
 
 import java.util.ArrayList;
@@ -46,7 +48,7 @@ import static org.mockito.Mockito.verify;
         "logging.level.org.hibernate.engine.internal.StatisticalLoggingSessionEventListener=WARN"
 })
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
-@Import({MafiaRoomServiceImpl.class, UserActivityService.class})
+@Import({MafiaRoomServiceImpl.class, UserActivityService.class, RoomService.class, MafiaRoomEventListener.class})
 class MafiaRoomQueryCountTest {
 
     static final int ROOM_SIZE_AFTER_JOIN = 12;
@@ -73,7 +75,6 @@ class MafiaRoomQueryCountTest {
         GameRoom room = GameRoom.miniGameRoomBuilder()
                 .roomName("perf")
                 .maxPlayers(ROOM_SIZE_AFTER_JOIN)
-                .roomStatus("WAITING")
                 .roomType(RoomType.mafia)
                 .build();
         em.persist(room);
@@ -166,7 +167,7 @@ class MafiaRoomQueryCountTest {
     void measureLobbyList() {
         for (int r = 0; r < 20; r++) {
             GameRoom room = GameRoom.miniGameRoomBuilder()
-                    .roomName("lobby" + r).maxPlayers(8).roomStatus("WAITING").roomType(RoomType.mafia).build();
+                    .roomName("lobby" + r).maxPlayers(8).roomType(RoomType.mafia).build();
             em.persist(room);
             for (int i = 0; i < 4; i++) {
                 em.persist(GameParticipant.builder().user(newUser("l" + r + "_" + i)).gameRoom(room).isHost(i == 0).build());

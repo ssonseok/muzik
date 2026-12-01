@@ -6,6 +6,7 @@ import org.junit.jupiter.api.Test;
 import son.suck.muzik.domain.GameParticipant;
 import son.suck.muzik.domain.GameRoom;
 import son.suck.muzik.domain.Music;
+import son.suck.muzik.domain.RoomStatus;
 import son.suck.muzik.dto.ChatMessageDto;
 import son.suck.muzik.repository.*;
 import son.suck.muzik.support.Fixtures;
@@ -78,7 +79,7 @@ class GamePlayServiceImplTest {
 
         assertThat(result.getType()).isEqualTo("TALK");
         assertThat(result.getMessage()).contains("방장만");
-        assertThat(room.getRoomStatus()).isEqualTo("WAITING");
+        assertThat(room.getRoomStatus()).isEqualTo(RoomStatus.WAITING);
         verify(musicRepository, never()).findRandomQuizSet(anyString(), anyInt(), anyInt(), anyInt());
     }
 
@@ -88,14 +89,14 @@ class GamePlayServiceImplTest {
         ChatMessageDto result = service.processStart(message("START", 2L, "host", "시작"));
 
         assertThat(result.getType()).isEqualTo("TALK");
-        assertThat(room.getRoomStatus()).isEqualTo("WAITING");
+        assertThat(room.getRoomStatus()).isEqualTo(RoomStatus.WAITING);
     }
 
     @Test
     @DisplayName("방장은 시작 가능, 진행 중에 다시 시작은 불가")
     void hostStartsOnce() {
         assertThat(service.processStart(message("START", 1L, "host", "시작")).getType()).isEqualTo("START");
-        assertThat(room.getRoomStatus()).isEqualTo("PLAYING");
+        assertThat(room.getRoomStatus()).isEqualTo(RoomStatus.PLAYING);
 
         ChatMessageDto again = service.processStart(message("START", 1L, "host", "시작"));
         assertThat(again.getType()).isEqualTo("TALK");

@@ -69,13 +69,13 @@ public class GamePlayServiceImpl implements GamePlayService {
             return message;
         }
 
-        if ("PLAYING".equals(gameRoom.getRoomStatus())) {
+        if (gameRoom.getRoomStatus() == RoomStatus.PLAYING) {
             message.setType("TALK");
             message.setMessage("이미 게임이 진행 중입니다.");
             return message;
         }
 
-        gameRoom.updateStatus("PLAYING");
+        gameRoom.updateStatus(RoomStatus.PLAYING);
 
         List<Music> quizSet = musicRepository.findRandomQuizSet(
                 gameRoom.getGenre(),
@@ -120,7 +120,7 @@ public class GamePlayServiceImpl implements GamePlayService {
                 .orElseThrow(() -> new IllegalArgumentException("방을 찾을 수 없습니다."));
 
         // 게임 진행 중이 아니면 일반 채팅 처리
-        if (!"PLAYING".equals(gameRoom.getRoomStatus())) {
+        if (gameRoom.getRoomStatus() != RoomStatus.PLAYING) {
             message.setType("TALK");
             return message;
         }
@@ -157,7 +157,7 @@ public class GamePlayServiceImpl implements GamePlayService {
             //모든 문제를 맞춰서 게임이 완전히 끝난 경우
             else {
                 finishGame(gameRoom.getId());
-                gameRoom.updateStatus("WAITING");
+                gameRoom.updateStatus(RoomStatus.WAITING);
                 activeGames.remove(gameRoom.getId()); // 메모리 세션 삭제로 메모리 누수 방지
 
                 String scoreBoard = gameRoom.getParticipants().stream()
@@ -199,7 +199,7 @@ public class GamePlayServiceImpl implements GamePlayService {
                 .orElseThrow(() -> new IllegalArgumentException("방을 찾을 수 없습니다."));
 
         GameSession session = activeGames.get(gameRoom.getId());
-        if (session == null || !"PLAYING".equals(gameRoom.getRoomStatus())) {
+        if (session == null || gameRoom.getRoomStatus() != RoomStatus.PLAYING) {
             message.setType("TALK");
             message.setMessage("현재 진행 중인 게임이 없습니다.");
             return message;
@@ -242,7 +242,7 @@ public class GamePlayServiceImpl implements GamePlayService {
         } else {
             finishGame(gameRoom.getId());
             // 마지막 곡에서 스킵된 경우 게임 종료 처리
-            gameRoom.updateStatus("WAITING");
+            gameRoom.updateStatus(RoomStatus.WAITING);
             activeGames.remove(gameRoom.getId()); // 메모리 세션 삭제
 
             String scoreBoard = gameRoom.getParticipants().stream()
@@ -303,7 +303,7 @@ public class GamePlayServiceImpl implements GamePlayService {
         // 방금 추가한 저장 메서드 호출
         saveGameHistory(roomId, resultsDto);
 
-        gameRoom.updateStatus("WAITING");
+        gameRoom.updateStatus(RoomStatus.WAITING);
 
         gameRoom.getParticipants().forEach(participant -> {
             UserStatus status = participant.getUser().getUserStatus();

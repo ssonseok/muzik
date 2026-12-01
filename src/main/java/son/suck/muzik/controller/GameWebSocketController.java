@@ -9,7 +9,6 @@ import org.springframework.messaging.simp.SimpMessageSendingOperations;
 import org.springframework.stereotype.Controller;
 import son.suck.muzik.dto.ChatMessageDto;
 import son.suck.muzik.service.GamePlayService;
-import son.suck.muzik.service.GameRoomService;
 import son.suck.muzik.service.RoomLeaveScheduler;
 
 import java.util.Map;
@@ -21,7 +20,6 @@ public class GameWebSocketController {
 
     private final SimpMessageSendingOperations messagingTemplate;
     private final GamePlayService gamePlayService;
-    private final GameRoomService gameRoomService;
     private final RoomLeaveScheduler roomLeaveScheduler;
 
     /**
@@ -54,8 +52,7 @@ public class GameWebSocketController {
             // 퇴장 이벤트 처리 및 이후 메시지 검증용으로 세션에 저장 (userId는 덮어쓰지 않음)
             sessionAttributes.put("roomId", processedMessage.getRoomId());
             sessionAttributes.put("nickname", processedMessage.getSender());
-
-            messagingTemplate.convertAndSend("/topic/lobby", gameRoomService.getWaitingRooms());
+            // 로비 목록은 REST 입장 시점에 이미 방송됨 (ENTER 는 방 구성을 바꾸지 않음)
         } else {
             // ENTER 이후 메시지는 세션에 저장된(검증된) 방/닉네임만 사용 -> 다른 방 위조 전송 차단
             Long roomId = (Long) sessionAttributes.get("roomId");

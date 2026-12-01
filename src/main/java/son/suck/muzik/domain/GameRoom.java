@@ -24,8 +24,9 @@ public class GameRoom {
     @Column(nullable = false)
     private int maxPlayers; // 최대 인원 (예: 8명)
 
+    @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 20)
-    private String roomStatus; //게임 시작여부(waiting,playing)
+    private RoomStatus roomStatus;
 
     @Column(length = 50)
     private String password;
@@ -51,14 +52,16 @@ public class GameRoom {
     private Integer musicCount;
 
     @OneToMany(mappedBy = "gameRoom", cascade = CascadeType.ALL, orphanRemoval = true)
+    @OrderBy("id") // 입장 순서 보장 (방장 위임 시 "가장 먼저 들어온 사람")
     private List<GameParticipant> participants = new ArrayList<>();
 
     @Builder
-    public GameRoom(String roomName, int maxPlayers, String roomStatus, String password,
+    public GameRoom(String roomName, int maxPlayers, String password,
                     String genre, int startYear, int endYear, int musicCount) {
+        RoomType.muzik.validateCapacity(maxPlayers);
         this.roomName = roomName;
         this.maxPlayers = maxPlayers;
-        this.roomStatus = roomStatus;
+        this.roomStatus = RoomStatus.WAITING; // 새 방은 항상 대기 상태
         this.password = password;
         this.genre = genre;
         this.startYear = startYear;
@@ -69,10 +72,11 @@ public class GameRoom {
     }
 
     @Builder(builderClassName = "MiniGameRoomBuilder", builderMethodName = "miniGameRoomBuilder")
-    public GameRoom(String roomName, int maxPlayers, String roomStatus, String password, RoomType roomType) {
+    public GameRoom(String roomName, int maxPlayers, String password, RoomType roomType) {
+        roomType.validateCapacity(maxPlayers);
         this.roomName = roomName;
         this.maxPlayers = maxPlayers;
-        this.roomStatus = roomStatus;
+        this.roomStatus = RoomStatus.WAITING;
         this.password = password;
         this.roomType = roomType;
         this.gamePhase = GamePhase.WAITING;
@@ -83,7 +87,7 @@ public class GameRoom {
         this.musicCount = 0;
     }
 
-    public void updateStatus(String roomStatus) {
+    public void updateStatus(RoomStatus roomStatus) {
         this.roomStatus = roomStatus;
     }
 

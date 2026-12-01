@@ -60,7 +60,7 @@ class RoomLeaveSchedulerTest {
     }
 
     @Test
-    @DisplayName("끊긴 뒤 돌아오지 않으면 유예 시간 후 퇴장 + 방/로비에 알림")
+    @DisplayName("끊긴 뒤 돌아오지 않으면 유예 시간 후 퇴장 + 방에 알림 (로비 갱신은 퇴장 이벤트가 담당)")
     void leavesAfterGrace() {
         scheduler.scheduleLeave(ROOM, USER, "nick");
         verify(gameRoomService, never()).leaveRoom(any(), any()); // 즉시 퇴장하지 않음
@@ -69,7 +69,7 @@ class RoomLeaveSchedulerTest {
 
         verify(gameRoomService).leaveRoom(ROOM, USER);
         verify(messagingTemplate).convertAndSend(eq("/topic/rooms/" + ROOM), any(Object.class));
-        verify(messagingTemplate).convertAndSend(eq("/topic/lobby"), any(Object.class));
+        verify(messagingTemplate, never()).convertAndSend(eq("/topic/lobby"), any(Object.class));
     }
 
     @Test
@@ -120,13 +120,13 @@ class RoomLeaveSchedulerTest {
     }
 
     @Test
-    @DisplayName("마지막 사람이 나가 방이 삭제돼도 로비 목록은 갱신")
-    void lastLeaverUpdatesLobby() {
+    @DisplayName("마지막 사람이 나가 방이 삭제되면 방 알림 없이 조용히 종료")
+    void lastLeaverDeletesRoomQuietly() {
         given(gameRoomService.getRoomDetail(ROOM)).willThrow(new IllegalArgumentException("존재하지 않는 방"));
         scheduler.scheduleLeave(ROOM, USER, "nick");
 
         assertThatCode(() -> runScheduled(0)).doesNotThrowAnyException();
-        verify(messagingTemplate).convertAndSend(eq("/topic/lobby"), any(Object.class));
+        verify(gameRoomService).leaveRoom(ROOM, USER);
         verify(messagingTemplate, never()).convertAndSend(eq("/topic/rooms/" + ROOM), any(Object.class));
     }
 }

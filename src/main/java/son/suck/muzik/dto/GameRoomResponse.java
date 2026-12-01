@@ -1,6 +1,7 @@
 package son.suck.muzik.dto;
 
 import son.suck.muzik.domain.GameRoom;
+import son.suck.muzik.domain.RoomStatus;
 import lombok.Getter;
 
 @Getter
@@ -9,7 +10,7 @@ public class GameRoomResponse {
     private String roomName;
     private int currentPlayers;
     private int maxPlayers;
-    private String roomStatus;
+    private RoomStatus roomStatus;
     private String genre;
     private int musicCount;
 

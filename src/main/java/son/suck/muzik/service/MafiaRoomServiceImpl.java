@@ -3,14 +3,12 @@ package son.suck.muzik.service;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.ApplicationEventPublisher;
-import org.springframework.messaging.simp.SimpMessagingTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import son.suck.muzik.domain.*;
 import son.suck.muzik.dto.*;
 import son.suck.muzik.repository.GameParticipantRepository;
 import son.suck.muzik.repository.GameRoomRepository;
-import son.suck.muzik.repository.UsersRepository;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -23,128 +21,42 @@ public class MafiaRoomServiceImpl implements MafiaRoomService {
 
     private final GameRoomRepository gameRoomRepository;
     private final GameParticipantRepository gameParticipantRepository;
-    private final UsersRepository usersRepository;
     private final ApplicationEventPublisher eventPublisher;
-    private final SimpMessagingTemplate messagingTemplate;
     private final MafiaPlayService mafiaPlayService;
     private final UserActivityService userActivityService;
+    private final RoomService roomService;
 
     @Override
     @Transactional
     public MafiaRoomResponse createRoom(MafiaCreateRoomRequestDto request, Long hostUserId) {
-
-        Users hostUser = usersRepository.findById(hostUserId)
-                .orElseThrow(() -> new IllegalArgumentException("존재하지 않는 회원입니다."));
-
-        GameRoom gameRoom = GameRoom.miniGameRoomBuilder()
+        GameRoom room = GameRoom.miniGameRoomBuilder()
                 .roomName(request.getRoomName())
                 .maxPlayers(request.getMaxPlayers())
                 .password(null)
-                .roomStatus("WAITING")
                 .roomType(RoomType.mafia)
                 .build();
 
-        GameRoom savedRoom = gameRoomRepository.save(gameRoom);
-
-        GameParticipant hostParticipant = GameParticipant.builder()
-                .user(hostUser)
-                .gameRoom(savedRoom)
-                .isHost(true)
-                .build();
-
-        gameParticipantRepository.save(hostParticipant);
-        userActivityService.enterRoom(hostUserId, savedRoom.getId());
-
-        return new MafiaRoomResponse(savedRoom);
+        return new MafiaRoomResponse(roomService.create(room, hostUserId));
     }
 
     @Override
     public List<MafiaRoomResponse> getRoomList() {
-        List<GameRoom> rooms = gameRoomRepository.findByRoomTypeAndRoomStatusOrderByIdDesc(RoomType.mafia, "WAITING");
-
-        return rooms.stream()
+        return roomService.findWaitingRooms(RoomType.mafia).stream()
                 .map(MafiaRoomResponse::new)
                 .toList();
     }
 
+    // 입장·퇴장 후 참가자 목록 방송은 MafiaRoomEventListener 가 담당
     @Override
     @Transactional
     public void joinRoom(Long roomId, Long userId) {
-        GameRoom gameRoom = gameRoomRepository.findById(roomId)
-                .orElseThrow(() -> new IllegalArgumentException("존재하지 않는 방입니다."));
-
-        Users user = usersRepository.findById(userId)
-                .orElseThrow(() -> new IllegalArgumentException("존재하지 않는 회원입니다."));
-
-        if (!"WAITING".equals(gameRoom.getRoomStatus())) {
-            throw new IllegalStateException("이미 게임이 시작되었거나 종료된 방입니다.");
-        }
-
-        if (gameRoom.getParticipants().size() >= gameRoom.getMaxPlayers()) {
-            throw new IllegalArgumentException("방이 가득 찼습니다.");
-        }
-
-        boolean alreadyJoined = gameRoom.getParticipants().stream()
-                .anyMatch(p -> p.getUser().getId().equals(userId));
-        if (alreadyJoined) {
-            throw new IllegalStateException("이미 입장해 있는 방입니다.");
-        }
-
-        GameParticipant participant = GameParticipant.builder()
-                .user(user)
-                .gameRoom(gameRoom)
-                .isHost(false)
-                .build();
-
-        gameParticipantRepository.save(participant);
-        userActivityService.enterRoom(userId, roomId);
-
-        broadcastParticipants(roomId);
-    }
-
-    /**
-     * 참가자 목록 자체를 방송 (1 쿼리)
-     * 기존: "UPDATE" 문자열만 보내서 방 인원 N명이 각자 GET /participants + GET /my-info 를 다시 호출
-     *       -> 12명 방 기준 입장 1회에 HTTP 24건, 쿼리 198개
-     * JPQL 조회 직전 자동 flush 로 방금 추가/삭제/방장 위임된 내용이 반영된 목록을 보낸다.
-     */
-    private void broadcastParticipants(Long roomId) {
-        messagingTemplate.convertAndSend(
-                "/sub/room/" + roomId + "/participants",
-                getParticipants(roomId)
-        );
+        roomService.join(roomId, userId);
     }
 
     @Override
     @Transactional
     public void leaveRoom(Long roomId, Long userId) {
-        GameRoom gameRoom = gameRoomRepository.findById(roomId)
-                .orElseThrow(() -> new IllegalArgumentException("존재하지 않는 방입니다."));
-
-        GameParticipant targetParticipant = gameRoom.getParticipants().stream()
-                .filter(p -> p.getUser().getId().equals(userId))
-                .findFirst()
-                .orElseThrow(() -> new IllegalStateException("해당 방에 참여하고 있지 않습니다."));
-
-        boolean wasHost = targetParticipant.isHost();
-
-        gameParticipantRepository.delete(targetParticipant);
-        gameRoom.getParticipants().remove(targetParticipant); // 컬렉션에서도 동기화
-        userActivityService.leaveRoom(userId);
-
-        // 방에 사람없으면 삭제
-        if (gameRoom.getParticipants().isEmpty()) {
-            gameRoomRepository.delete(gameRoom);
-            return;
-        }
-
-        //방장퇴장하면 남은사람한테 위임
-        if (wasHost && !gameRoom.getParticipants().isEmpty()) {
-            GameParticipant newHost = gameRoom.getParticipants().get(0); // 첫 번째 남은 사람
-            newHost.updateHost(true);
-        }
-
-        broadcastParticipants(roomId);
+        roomService.leave(roomId, userId);
     }
 
     @Override
@@ -160,21 +72,14 @@ public class MafiaRoomServiceImpl implements MafiaRoomService {
             throw new IllegalStateException("방장만 게임을 시작할 수 있습니다.");
         }
 
-        if (!"WAITING".equals(gameRoom.getRoomStatus())) {
+        if (gameRoom.getRoomStatus() != RoomStatus.WAITING) {
             throw new IllegalStateException("이미 게임이 시작되었거나 대기 중이 아닌 방입니다.");
         }
 
         int totalPlayers = gameRoom.getParticipants().size();
+        gameRoom.getRoomType().validateStartPlayers(totalPlayers);
 
-        if (totalPlayers < 4) {
-            throw new IllegalStateException("게임을 시작하려면 최소 4명의 인원이 필요합니다.");
-        }
-
-        if (totalPlayers > 12) {
-            throw new IllegalStateException("게임 최대 인원은 12명입니다.");
-        }
-
-        gameRoom.updateStatus("PLAYING");
+        gameRoom.updateStatus(RoomStatus.PLAYING);
 
         assignRolesToParticipants(
                 gameRoom.getParticipants(),
@@ -291,27 +196,15 @@ public class MafiaRoomServiceImpl implements MafiaRoomService {
             );
         }
 
-        if (!"END".equals(gameRoom.getRoomStatus())) {
+        if (gameRoom.getRoomStatus() != RoomStatus.END) {
             throw new IllegalStateException(
                     "종료된 게임만 다시 시작할 수 있습니다."
             );
         }
 
-        int totalPlayers = gameRoom.getParticipants().size();
+        gameRoom.getRoomType().validateStartPlayers(gameRoom.getParticipants().size());
 
-        if (totalPlayers < 4) {
-            throw new IllegalStateException(
-                    "게임을 다시 시작하려면 최소 4명의 인원이 필요합니다."
-            );
-        }
-
-        if (totalPlayers > 12) {
-            throw new IllegalStateException(
-                    "게임 최대 인원은 12명입니다."
-            );
-        }
-
-        gameRoom.updateStatus("WAITING");
+        gameRoom.updateStatus(RoomStatus.WAITING);
         gameRoom.updatePhase(GamePhase.WAITING);
 
         for (GameParticipant participant : gameRoom.getParticipants()) {

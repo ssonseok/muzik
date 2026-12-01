@@ -134,8 +134,7 @@ public class RoomLeaveScheduler {
             // 마지막 사람이 나가서 방이 삭제된 경우 (정상)
             log.info("모든 유저가 나가서 방이 정리되었습니다. Room ID: {}", roomId);
         }
-
-        messagingTemplate.convertAndSend("/topic/lobby", gameRoomService.getWaitingRooms());
+        // 로비 목록 갱신은 leaveRoom 이 발행하는 RoomChangedEvent 로 처리됨
     }
 
     private static String key(Long roomId, Long userId) {
