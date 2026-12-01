@@ -18,7 +18,7 @@ Gradle wrapper, Java 17, Spring Boot 3.5. On Windows use `.\gradlew.bat` (or `./
 ./gradlew test --tests "son.suck.muzik.SomeTest.methodName" # single test method
 ```
 
-- There is effectively no test suite: `MuzikApplicationTests` is a context-load test that needs a live DB, and `src/test/java/mafia/MafiaGameTest.java` is fully commented out.
+- Tests: auth/authz tests under `src/test/java/son/suck/muzik/{config,service}` run without a DB (`@WebMvcTest` + `@Import(SecurityConfig, JwtTokenProvider)`, or plain Mockito; fixtures in `support/Fixtures`, `support/TestTokens`). `MuzikApplicationTests` (context load) needs a live DB; `src/test/java/mafia/MafiaGameTest.java` is fully commented out. To run only DB-free tests: `./gradlew test --tests "son.suck.muzik.config.*" --tests "son.suck.muzik.service.*"`.
 - Requires a MariaDB instance. `application.properties` and `application.yml` are both **git-ignored** (though `application.yml` is still tracked from before). The local `application.properties` supplies defaults (`localhost:3306/muzik`); deployment supplies env vars `SPRING_DATASOURCE_URL/USERNAME/PASSWORD`, `SPRING_JPA_HIBERNATE_DDL_AUTO`, `JWT_SECRET` (Base64). Schema is managed by `ddl-auto`, no migrations.
 - Frontend is plain HTML/JS in `src/main/resources/static/` served by Spring — no build step. `config.js` sets `SERVER_URL = window.location.origin` and `API_BASE`; pages include it before their own script.
 
