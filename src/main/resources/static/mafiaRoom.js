@@ -288,6 +288,16 @@ function startTimer(seconds) {
 
     }, 1000);
 }
+// 입장·퇴장 시 바뀔 수 있는 내 정보는 방장 여부뿐(방장 퇴장 시 위임) -> 목록에서 반영
+function applyMyHostFromParticipants(participants) {
+    const me = participants.find(p => p.participantId === myParticipantId);
+    if (!me) {
+        return;
+    }
+    isMyHost = me.host;
+    hostArea.style.display = me.host ? 'block' : 'none';
+}
+
 function renderParticipants(participants) {
     playerList.innerHTML = '';
     playerCount.textContent = `${participants.length}명`;
@@ -839,10 +849,11 @@ function subscribeRoom() {
         `/sub/room/${roomId}/participants`,
         function (message) {
 
-            console.log('참가자 변경:', message.body);
+            // 서버가 참가자 목록 자체를 보내줌 -> 다시 조회(HTTP 2건)하지 않고 바로 그린다
+            const participants = JSON.parse(message.body);
 
-            loadParticipants();
-            loadMyInfo();
+            renderParticipants(participants);
+            applyMyHostFromParticipants(participants);
         }
     );
 

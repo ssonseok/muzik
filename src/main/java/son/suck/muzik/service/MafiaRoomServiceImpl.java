@@ -99,9 +99,19 @@ public class MafiaRoomServiceImpl implements MafiaRoomService {
         gameParticipantRepository.save(participant);
         userActivityService.enterRoom(userId, roomId);
 
+        broadcastParticipants(roomId);
+    }
+
+    /**
+     * 참가자 목록 자체를 방송 (1 쿼리)
+     * 기존: "UPDATE" 문자열만 보내서 방 인원 N명이 각자 GET /participants + GET /my-info 를 다시 호출
+     *       -> 12명 방 기준 입장 1회에 HTTP 24건, 쿼리 198개
+     * JPQL 조회 직전 자동 flush 로 방금 추가/삭제/방장 위임된 내용이 반영된 목록을 보낸다.
+     */
+    private void broadcastParticipants(Long roomId) {
         messagingTemplate.convertAndSend(
                 "/sub/room/" + roomId + "/participants",
-                "UPDATE"
+                getParticipants(roomId)
         );
     }
 
@@ -134,10 +144,7 @@ public class MafiaRoomServiceImpl implements MafiaRoomService {
             newHost.updateHost(true);
         }
 
-        messagingTemplate.convertAndSend(
-                "/sub/room/" + roomId + "/participants",
-                "UPDATE"
-        );
+        broadcastParticipants(roomId);
     }
 
     @Override
@@ -232,7 +239,7 @@ public class MafiaRoomServiceImpl implements MafiaRoomService {
 
     @Override
     public MafiaMyInfoResponse getMyInfo(Long roomId, Long userId) {
-        GameParticipant participant = gameParticipantRepository.findByGameRoomIdAndUserId(roomId, userId)
+        GameParticipant participant = gameParticipantRepository.findByGameRoomIdAndUserIdWithUserAndRoom(roomId, userId)
                 .orElseThrow(() -> new IllegalArgumentException("참여 정보를 찾을 수 없습니다. roomId: " + roomId + ", userId: " + userId));
 
         return new MafiaMyInfoResponse(
@@ -249,8 +256,9 @@ public class MafiaRoomServiceImpl implements MafiaRoomService {
     @Transactional(readOnly = true)
     public List<MafiaParticipantResponse> getParticipants(Long roomId) {
 
+        // 유저 fetch join (기존 findByGameRoomId 는 참가자마다 유저를 따로 조회하는 N+1)
         List<GameParticipant> participants =
-                gameParticipantRepository.findByGameRoomId(roomId);
+                gameParticipantRepository.findByGameRoomIdWithUser(roomId);
 
         return participants.stream()
                 .map(participant -> new MafiaParticipantResponse(

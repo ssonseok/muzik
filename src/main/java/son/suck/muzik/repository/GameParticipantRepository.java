@@ -26,14 +26,28 @@ public interface GameParticipantRepository extends JpaRepository<GameParticipant
     Optional<GameParticipant> findByIdWithUser(
             @Param("participantId") Long participantId
     );
-    //최종결과(생존여부,직업,닉네임 등등)
+    //참가자 목록/최종결과(생존여부,직업,닉네임 등등) - 유저를 fetch join 해서 N+1 방지, 입장 순서대로
     @Query("""
     select gp
     from GameParticipant gp
     join fetch gp.user
     where gp.gameRoom.id = :roomId
+    order by gp.id
 """)
     List<GameParticipant> findByGameRoomIdWithUser(
             @Param("roomId") Long roomId
+    );
+
+    //내 정보 조회 - 닉네임(user)과 게임 단계(gameRoom)를 한 번에 조회 (기존: 지연 로딩으로 3쿼리)
+    @Query("""
+    select gp
+    from GameParticipant gp
+    join fetch gp.user
+    join fetch gp.gameRoom
+    where gp.gameRoom.id = :roomId and gp.user.id = :userId
+""")
+    Optional<GameParticipant> findByGameRoomIdAndUserIdWithUserAndRoom(
+            @Param("roomId") Long roomId,
+            @Param("userId") Long userId
     );
 }
