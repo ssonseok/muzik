@@ -143,4 +143,17 @@ class GamePlayServiceImplTest {
 
         assertThat(result.getSender()).isEqualTo("guest");
     }
+
+    @Test
+    @DisplayName("방 삭제로 closeGame 하면 메모리의 진행 중 게임이 사라짐 (기존: 게임 도중 모두 나가면 계속 남음)")
+    void closeGameRemovesSession() {
+        service.processStart(message("START", 1L, "host", "시작"));
+        assertThat(service.activeGameCount()).isEqualTo(1);
+
+        service.closeGame(ROOM);
+
+        assertThat(service.activeGameCount()).isZero();
+        assertThat(service.processSkip(message("SKIP", 2L, "guest", "")).getMessage())
+                .contains("진행 중인 게임이 없습니다");
+    }
 }

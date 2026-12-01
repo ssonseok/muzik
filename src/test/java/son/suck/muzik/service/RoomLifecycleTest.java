@@ -60,6 +60,10 @@ class RoomLifecycleTest {
     SimpMessagingTemplate messagingTemplate;
     @MockitoBean
     MafiaPlayService mafiaPlayService;
+    @MockitoBean
+    MafiaPhaseService mafiaPhaseService;
+    @MockitoBean
+    GamePlayService gamePlayService;
 
     private Long a, b, c;
 

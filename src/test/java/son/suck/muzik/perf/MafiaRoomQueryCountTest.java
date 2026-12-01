@@ -13,6 +13,7 @@ import org.springframework.messaging.simp.SimpMessagingTemplate;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import son.suck.muzik.domain.*;
 import son.suck.muzik.dto.MafiaParticipantResponse;
+import son.suck.muzik.service.MafiaPhaseService;
 import son.suck.muzik.service.MafiaPlayService;
 import son.suck.muzik.service.MafiaRoomService;
 import son.suck.muzik.service.MafiaRoomServiceImpl;
@@ -62,6 +63,8 @@ class MafiaRoomQueryCountTest {
     SimpMessagingTemplate messagingTemplate;
     @MockitoBean
     MafiaPlayService mafiaPlayService;
+    @MockitoBean
+    MafiaPhaseService mafiaPhaseService;
 
     private QueryCounter counter;
     private Long roomId;

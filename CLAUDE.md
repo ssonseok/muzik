@@ -35,7 +35,13 @@ Create / join / leave / waiting-list for **every** game go through `RoomService`
 ### In-progress game state lives in memory, not the DB
 - muzik: `GamePlayServiceImpl.activeGames` (`Map<roomId, GameSession>`) holds the playlist, current round and skip votes.
 - mafia: `MafiaPlayServiceImpl` holds night actions, nomination votes, defense votes and execution targets in `ConcurrentHashMap`s keyed by roomId; `MafiaPhaseServiceImpl.roomTimers` holds the scheduled phase task per room.
-State is lost on restart and is single-instance only. Cleanup must be done explicitly when a room ends or is deleted.
+State is lost on restart and is single-instance only. Cleanup must be done explicitly when a room ends or is deleted: on `RoomChangedEvent.roomDeleted()` each game's listener clears its state **after commit** (`AfterCommit.run`) — `MafiaRoomEventListener` stops the phase timer and calls `resetGameData`, `MuzikRoomEventListener` calls `GamePlayService.closeGame` (pinned by `service/RoomCleanupTest`).
+
+### Adding a new game
+1. `RoomType` constant with min/max players (never rename existing constants — stored in DB).
+2. A game service that builds its `GameRoom` (`miniGameRoomBuilder`) and delegates create/join/leave/list to `RoomService`.
+3. A `@EventListener` for `RoomChangedEvent` filtered by its `RoomType`: broadcasts on join/leave, and clears its in-memory state/timers when `roomDeleted()`.
+4. **Do not add game-specific columns to `GameRoom`/`GameParticipant`.** Keep in-game state in memory (like mafia/muzik) or in the game's own table. Existing game-specific columns are NOT NULL without defaults in production (`ddl-auto` never drops columns), so removing them from the entities would break inserts — leave them as they are unless doing a manual DB migration.
 
 ### Authentication & authorization
 JWT (`JwtTokenProvider`, `JwtAuthenticationFilter`, principal = `UserPrincipal(userId, loginId)`). **Never take the acting user's id from the client** (no `?userId=`, no `hostUserId`/`senderId` in bodies).
