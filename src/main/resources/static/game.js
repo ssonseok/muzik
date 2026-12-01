@@ -1,10 +1,10 @@
 const urlParams = new URLSearchParams(window.location.search);
     const roomId = parseInt(urlParams.get('roomId'));
 
-    const userId = parseInt(localStorage.getItem('userId'));1
+    const accessToken = localStorage.getItem('accessToken');
     const nickname = localStorage.getItem('nickname');
 
-    if (!roomId || !userId) {
+    if (!roomId || !accessToken) {
         alert("잘못된 접근입니다. 다시 로그인해 주세요.");
         window.location.href = 'index.html';
     } else {
@@ -47,7 +47,8 @@ const urlParams = new URLSearchParams(window.location.search);
         stompClient = Stomp.over(socket);
         stompClient.debug = null;
 
-        stompClient.connect({}, function (frame) {
+        // 보낸 사람 정보는 서버가 이 토큰으로 판단함 (senderId/sender를 보내지 않음)
+        stompClient.connect({ 'Authorization': `Bearer ${accessToken}` }, function (frame) {
 
 
             stompClient.subscribe(`/topic/rooms/${roomId}`, function (message) {
@@ -57,10 +58,7 @@ const urlParams = new URLSearchParams(window.location.search);
 
             stompClient.send('/app/game/chat', {}, JSON.stringify({
                 type: 'ENTER',
-                roomId: roomId,
-                senderId: userId,
-                sender: nickname,
-                message: `${nickname}님이 입장하셨습니다.`
+                roomId: roomId
             }));
 
         }, function (error) {
@@ -128,9 +126,6 @@ const urlParams = new URLSearchParams(window.location.search);
         if (content && stompClient) {
             stompClient.send('/app/game/chat', {}, JSON.stringify({
                 type: 'TALK',
-                roomId: roomId,
-                senderId: userId,
-                sender: nickname,
                 message: content
             }));
             input.value = '';
@@ -141,9 +136,6 @@ const urlParams = new URLSearchParams(window.location.search);
         if (stompClient) {
             stompClient.send('/app/game/chat', {}, JSON.stringify({
                 type: 'START',
-                roomId: roomId,
-                senderId: userId,
-                sender: nickname,
                 message: '게임 시작'
             }));
         }
@@ -153,9 +145,6 @@ const urlParams = new URLSearchParams(window.location.search);
         if (stompClient) {
             stompClient.send('/app/game/chat', {}, JSON.stringify({
                 type: 'SKIP',
-                roomId: roomId,
-                senderId: userId,
-                sender: nickname,
                 message: '스킵 투표'
             }));
         }
@@ -163,8 +152,9 @@ const urlParams = new URLSearchParams(window.location.search);
 
 async function leaveRoom() {
     try {
-        await fetch(`${SERVER_URL}/api/rooms/${roomId}/leave?userId=${userId}`, {
-            method: 'POST'
+        await fetch(`${SERVER_URL}/api/rooms/${roomId}/leave`, {
+            method: 'POST',
+            headers: { 'Authorization': `Bearer ${accessToken}` }
         });
     } catch (error) {
         console.error('퇴장 요청 중 오류 발생:', error);

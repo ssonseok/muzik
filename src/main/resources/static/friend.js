@@ -34,7 +34,7 @@ function sendFriendRequest() {
 
     const token = localStorage.getItem('accessToken');
 
-    fetch(`${SERVER_URL}/api/friends/request?userId=${userId}`, {
+    fetch(`${SERVER_URL}/api/friends/request`, {
         method: 'POST',
         headers: {
             'Content-Type': 'application/json',
@@ -55,7 +55,7 @@ function sendFriendRequest() {
 function fetchReceivedRequests() {
     const token = localStorage.getItem('accessToken');
 
-    fetch(`${SERVER_URL}/api/friends/requests/received?userId=${userId}`, {
+    fetch(`${SERVER_URL}/api/friends/requests/received`, {
         headers: { 'Authorization': 'Bearer ' + token }
     })
     .then(response => {
@@ -91,7 +91,7 @@ function fetchReceivedRequests() {
 function acceptFriendRequest(friendshipId) {
     const token = localStorage.getItem('accessToken');
 
-    fetch(`${SERVER_URL}/api/friends/accept/${friendshipId}?userId=${userId}`, {
+    fetch(`${SERVER_URL}/api/friends/accept/${friendshipId}`, {
         method: 'PATCH',
         headers: { 'Authorization': 'Bearer ' + token }
     })
@@ -108,7 +108,7 @@ function acceptFriendRequest(friendshipId) {
 function fetchFriendList() {
     const token = localStorage.getItem('accessToken');
 
-    fetch(`${SERVER_URL}/api/friends?userId=${userId}`, {
+    fetch(`${SERVER_URL}/api/friends`, {
         headers: { 'Authorization': 'Bearer ' + token }
     })
     .then(response => {

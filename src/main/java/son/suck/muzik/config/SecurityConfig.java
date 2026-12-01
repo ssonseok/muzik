@@ -35,10 +35,7 @@ public class SecurityConfig {
                         .requestMatchers("/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html").permitAll()
                         .requestMatchers("/ws/**", "/ws").permitAll()
 
-                        .requestMatchers("/api/friends/**").permitAll()
-                        .requestMatchers("/api/rooms/**").permitAll()
-                        .requestMatchers("/api/mafia/rooms", "/api/mafia/rooms/**").authenticated()
-
+                        // 그 외 모든 API(/api/rooms, /api/friends, /api/mafia 등)는 JWT 인증 필요
                         .anyRequest().authenticated()
                 )
 

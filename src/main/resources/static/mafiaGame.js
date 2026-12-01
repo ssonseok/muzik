@@ -133,7 +133,7 @@ async function fetchLobbyFriendList() {
 
     try {
         const response = await fetch(
-            `${SERVER_URL}/api/friends?userId=${userId}`,
+            `${SERVER_URL}/api/friends`,
             {
                 method: 'GET',
                 headers: getAuthHeaders()

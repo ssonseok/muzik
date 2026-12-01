@@ -6,7 +6,7 @@ import lombok.NoArgsConstructor;
 @Getter
 @NoArgsConstructor
 public class CreateRoomRequest {
-    private Long hostUserId;
+    // 방장 ID는 요청 바디가 아닌 JWT 토큰에서 가져옴
     private String roomName;
     private int maxPlayers;
     private String password;

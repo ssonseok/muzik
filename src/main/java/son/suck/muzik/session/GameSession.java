@@ -14,7 +14,7 @@ public class GameSession {
 
     private List<Music> playlist;                   // 이번 판의 출제 음악 목록
     private int currentRound = 0;                  // 현재 라운드 (0부터 시작)
-    private final Set<String> skipVotes = new HashSet<>(); // 스킵 누른 유저(닉네임 or ID)
+    private final Set<Long> skipVotes = new HashSet<>(); // 스킵 누른 유저 ID (닉네임 위조 방지를 위해 userId 기준)
 
     public GameSession(List<Music> playlist) {
         this.playlist = playlist;
@@ -37,8 +37,8 @@ public class GameSession {
     }
 
     // 스킵 투표 추가 (Set이므로 한 사람이 여러 번 눌러도 1번만 추가됨)
-    public boolean addSkipVote(String sender) {
-        return skipVotes.add(sender);
+    public boolean addSkipVote(Long userId) {
+        return skipVotes.add(userId);
     }
 
     // 현재 스킵 투표한 인원수

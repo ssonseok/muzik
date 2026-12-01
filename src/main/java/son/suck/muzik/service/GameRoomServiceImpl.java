@@ -32,9 +32,9 @@ public class GameRoomServiceImpl implements GameRoomService {
      */
     @Override
     @Transactional
-    public GameRoomResponse createRoom(CreateRoomRequest request) {
-        Users hostUser = usersRepository.findById(request.getHostUserId())
-                .orElseThrow(() -> new IllegalArgumentException("존재하지 않는 유저입니다. ID: " + request.getHostUserId()));
+    public GameRoomResponse createRoom(CreateRoomRequest request, Long hostUserId) {
+        Users hostUser = usersRepository.findById(hostUserId)
+                .orElseThrow(() -> new IllegalArgumentException("존재하지 않는 유저입니다. ID: " + hostUserId));
 
         GameRoom gameRoom = GameRoom.builder()
                 .roomName(request.getRoomName())

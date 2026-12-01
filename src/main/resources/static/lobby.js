@@ -90,7 +90,6 @@ if (createRoomForm) {
         e.preventDefault();
 
         const createData = {
-            hostUserId: parseInt(userId),
             roomName: document.getElementById('roomName').value,
             maxPlayers: parseInt(document.getElementById('maxPlayers').value),
             password: document.getElementById('password').value,
@@ -125,7 +124,7 @@ if (createRoomForm) {
 // 방 입장 요청 (POST)
 async function enterRoom(roomId) {
     try {
-        const response = await fetch(`${ROOMS_API}/${roomId}/enter?userId=${userId}`, {
+        const response = await fetch(`${ROOMS_API}/${roomId}/enter`, {
             method: 'POST',
             headers: getAuthHeaders(null)
         });
@@ -148,7 +147,7 @@ async function fetchLobbyFriendList() {
     if (!friendListContainer) return;
 
     try {
-        const response = await fetch(`${SERVER_URL}/api/friends?userId=${userId}`, {
+        const response = await fetch(`${SERVER_URL}/api/friends`, {
             method: 'GET',
             headers: getAuthHeaders(null)
         });
