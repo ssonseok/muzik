@@ -165,14 +165,7 @@ public class MafiaRoomServiceImpl implements MafiaRoomService {
         }
 
         int totalPlayers = gameRoom.getParticipants().size();
-
-        if (totalPlayers < 4) {
-            throw new IllegalStateException("게임을 시작하려면 최소 4명의 인원이 필요합니다.");
-        }
-
-        if (totalPlayers > 12) {
-            throw new IllegalStateException("게임 최대 인원은 12명입니다.");
-        }
+        gameRoom.getRoomType().validateStartPlayers(totalPlayers);
 
         gameRoom.updateStatus("PLAYING");
 
@@ -297,19 +290,7 @@ public class MafiaRoomServiceImpl implements MafiaRoomService {
             );
         }
 
-        int totalPlayers = gameRoom.getParticipants().size();
-
-        if (totalPlayers < 4) {
-            throw new IllegalStateException(
-                    "게임을 다시 시작하려면 최소 4명의 인원이 필요합니다."
-            );
-        }
-
-        if (totalPlayers > 12) {
-            throw new IllegalStateException(
-                    "게임 최대 인원은 12명입니다."
-            );
-        }
+        gameRoom.getRoomType().validateStartPlayers(gameRoom.getParticipants().size());
 
         gameRoom.updateStatus("WAITING");
         gameRoom.updatePhase(GamePhase.WAITING);

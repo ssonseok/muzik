@@ -56,6 +56,7 @@ public class GameRoom {
     @Builder
     public GameRoom(String roomName, int maxPlayers, String roomStatus, String password,
                     String genre, int startYear, int endYear, int musicCount) {
+        RoomType.muzik.validateCapacity(maxPlayers);
         this.roomName = roomName;
         this.maxPlayers = maxPlayers;
         this.roomStatus = roomStatus;
@@ -70,6 +71,7 @@ public class GameRoom {
 
     @Builder(builderClassName = "MiniGameRoomBuilder", builderMethodName = "miniGameRoomBuilder")
     public GameRoom(String roomName, int maxPlayers, String roomStatus, String password, RoomType roomType) {
+        roomType.validateCapacity(maxPlayers);
         this.roomName = roomName;
         this.maxPlayers = maxPlayers;
         this.roomStatus = roomStatus;
