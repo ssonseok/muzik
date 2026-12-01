@@ -58,6 +58,10 @@ public class GameRoomServiceImpl implements GameRoomService {
 
         gameParticipantRepository.save(host);
 
+        // 방장도 방 입장 상태로 (기존: 일반 참가자만 IN_ROOM 처리)
+        userStatusRepository.findByUserId(hostUserId)
+                .ifPresent(status -> status.updateInRoom(savedRoom.getId()));
+
         return new GameRoomResponse(savedRoom);
     }
 

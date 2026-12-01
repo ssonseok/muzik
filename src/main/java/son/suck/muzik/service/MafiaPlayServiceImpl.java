@@ -41,6 +41,7 @@ public class MafiaPlayServiceImpl implements MafiaPlayService {
     // 현재 처형 후보자 저장용 (방ID -> 후보자참여자ID)
     private final ConcurrentHashMap<Long, Long> executionTargets = new ConcurrentHashMap<>();
     private final SimpMessagingTemplate messagingTemplate;
+    private final UserActivityService userActivityService;
 
     @Override
     public void processNightAction(Long userId, MafiaNightActionRequestDto request) {
@@ -476,6 +477,12 @@ public class MafiaPlayServiceImpl implements MafiaPlayService {
         room.updatePhase(GamePhase.END);
 
         gameRoomRepository.save(room);
+
+        // 친구 목록 표시: 게임 중 -> 방 입장
+        userActivityService.backToRoom(
+                participants.stream().map(p -> p.getUser().getId()).toList(),
+                roomId
+        );
 
 
         // ============================
