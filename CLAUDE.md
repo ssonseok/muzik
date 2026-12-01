@@ -34,16 +34,19 @@ Both games use the **same tables**: `GameRoom` (discriminated by `RoomType` enum
 - mafia: `MafiaPlayServiceImpl` holds night actions, nomination votes, defense votes and execution targets in `ConcurrentHashMap`s keyed by roomId; `MafiaPhaseServiceImpl.roomTimers` holds the scheduled phase task per room.
 State is lost on restart and is single-instance only. Cleanup must be done explicitly when a room ends or is deleted.
 
-### Two generations of authentication (important)
-JWT (`JwtTokenProvider`, `JwtAuthenticationFilter`, principal = `UserPrincipal(userId, loginId)`) was introduced while building **mafia**; **muzik** predates it.
-- **mafia** (the correct pattern to follow): REST controllers take `@AuthenticationPrincipal(expression = "userId") Long userId`; STOMP CONNECT puts the token's `userId` into session attributes (`WebSocketConfig`), and `@MessageMapping` handlers read it from `SimpMessageHeaderAccessor.getSessionAttributes()`. `MafiaWebSocketInterceptor` checks role on SUBSCRIBE to `/sub/room/{id}/mafia-chat|police|soldier`.
-- **muzik / friends** (legacy, being migrated): `/api/rooms/**` and `/api/friends/**` are `permitAll` in `SecurityConfig` and take `?userId=` query params (and `hostUserId` in `CreateRoomRequest`); the STOMP game channel trusts client-sent `senderId`/`sender` in `ChatMessageDto`, and the `ENTER` message overwrites the session's `userId`. `game.js` connects STOMP without a token.
-- Frontend stores `accessToken`, `userId`, `nickname` in `localStorage` (set in `login.js`). Token lifetime is 24h (`jwt.expiration`); there is no refresh token or logout endpoint.
+### Authentication & authorization
+JWT (`JwtTokenProvider`, `JwtAuthenticationFilter`, principal = `UserPrincipal(userId, loginId)`). **Never take the acting user's id from the client** (no `?userId=`, no `hostUserId`/`senderId` in bodies).
+- REST: everything except signup/login/static/swagger/`/ws` requires auth; controllers take `@AuthenticationPrincipal(expression = "userId") Long userId`. Unauthenticated → 401 (`HttpStatusEntryPoint`).
+- STOMP: CONNECT without a valid token is rejected (`WebSocketConfig`); the token's `userId` goes into session attributes and `accessor.setUser(new StompPrincipal(userId))`. `@MessageMapping` handlers read `userId` from session attributes. muzik's `GameWebSocketController` additionally pins `roomId`/`nickname` into the session on `ENTER` and overwrites client-sent `roomId`/`sender` afterwards.
+- `StompAuthorizationInterceptor`: client SEND only to `/app/**` (direct SEND to broker prefixes would be broadcast unchecked); SUBSCRIBE to `/sub/room/{id}/**` only for participants of that room; direct `/queue/**` subscribe is blocked.
+- Role-private mafia messages (mafia chat, police result, soldier shield) are sent with `convertAndSendToUser(userId, "/queue/...")` to whoever currently has the role; clients subscribe once to `/user/queue/{mafia-chat|police|soldier}`.
+- Token: 1h lifetime with sliding renewal — the filter returns a fresh token in `X-New-Token` when under half the lifetime remains. `static/config.js` wraps `window.fetch` to store that header, always send the latest token, and handle 401 globally (clear storage, go to `index.html`); it also deletes expired tokens on page load and exposes `isLoggedIn()` / `logoutUser()` (calls `POST /api/users/logout`, sets `UserStatus` OFFLINE). Pages must load `config.js` before their own script.
+- Passwords are BCrypt; `UserServiceImpl.matchesAndMigrate` re-hashes legacy plaintext passwords on successful login.
 
 ### Real-time messaging
-Single STOMP endpoint `/ws` (SockJS), app prefix `/app`, simple broker on `/topic` and `/sub`.
+Single STOMP endpoint `/ws` (SockJS), app prefix `/app`, simple broker on `/topic`, `/sub`, `/queue` (user prefix `/user`).
 - **muzik**: everything goes through one handler, `/app/game/chat`, which dispatches on `ChatMessageDto.type` (`ENTER`/`START`/`SKIP`/else = answer check) and broadcasts the result to `/topic/rooms/{roomId}`. Lobby room list is re-broadcast on `/topic/lobby` after any create/enter/leave.
-- **mafia**: player actions are **REST** (`/api/mafia/night/action`, `/vote/nomination`, `/vote/defense`), chat is STOMP (`/app/room/{id}/chat`, `/mafia-chat`), and server pushes go to `/sub/room/{id}/{phase|game|chat|participants|game-end|police|soldier|mafia-chat}`. `/participants` only carries the string `"UPDATE"`; clients then re-fetch the list via REST.
+- **mafia**: player actions are **REST** (`/api/mafia/night/action`, `/vote/nomination`, `/vote/defense`), chat is STOMP (`/app/room/{id}/chat`, `/mafia-chat`), and server pushes go to `/sub/room/{id}/{phase|game|chat|participants|game-end}` plus the per-user queues above. Phase results are computed only by the server timer (no public "calculate" endpoint). `/participants` only carries the string `"UPDATE"`; clients then re-fetch the list via REST.
 - Disconnect handling exists in **two** places (`WebSocketEventListener` and `GameWebSocketController.handleWebSocketDisconnectListener`), both calling `gameRoomService.leaveRoom` — keep that in mind when touching leave logic.
 
 ### Mafia game loop
