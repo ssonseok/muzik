@@ -22,6 +22,7 @@ public class FriendServiceImpl implements FriendService{
 
     private final UserFriendRepository userFriendRepository;
     private final UsersRepository usersRepository;
+    private final PresenceService presenceService;
 
     @Override
     @Transactional
@@ -105,7 +106,13 @@ public class FriendServiceImpl implements FriendService{
         List<UserFriend> acceptedFriends = userFriendRepository.findByCurrentUserIdAndStatus(currentUserId, "ACCEPTED");
 
         return acceptedFriends.stream()
-                .map(uf -> new FriendListResponseDto(uf.getId(), uf.getFriendUser()))
+                .map(uf -> {
+                    Users friend = uf.getFriendUser();
+                    return new FriendListResponseDto(
+                            uf.getId(),
+                            friend,
+                            presenceService.resolveStatus(friend.getId(), friend.getUserStatus()));
+                })
                 .collect(Collectors.toList());
     }
 }

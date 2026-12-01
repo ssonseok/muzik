@@ -130,8 +130,8 @@ function fetchFriendList() {
             let statusText = friend.status;
             if (friend.status === 'ONLINE') statusText = '🟢 온라인';
             else if (friend.status === 'OFFLINE') statusText = '⚪ 오프라인';
-            else if (friend.status === 'LOBBY') statusText = '🟡 대기실';
-            else if (friend.status === 'IN_GAME') statusText = '🔴 게임 중';
+            else if (friend.status === 'IN_ROOM') statusText = '🟡 방 입장';
+            else if (friend.status === 'PLAYING') statusText = '🔴 게임 중';
 
             tr.innerHTML = `
                 <td><b>${friend.friendNickname}</b></td>

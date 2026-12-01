@@ -26,6 +26,9 @@ function initLoginPage() {
                 localStorage.setItem('userId', result.userId);
                 localStorage.setItem('nickname', result.nickname);
 
+                // 첫 화면(index)은 페이지 이동 없이 로그인하므로 여기서 접속 연결 시작
+                startPresenceConnection();
+
                 alert(`로그인 성공! ${result.nickname}님 환영합니다.`);
 
                 navigateTo('gameMenu');

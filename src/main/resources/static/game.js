@@ -1,3 +1,6 @@
+// 이 페이지는 자체 웹소켓이 있어 config.js 의 접속 연결을 생략
+window.HAS_OWN_SOCKET = true;
+
 const urlParams = new URLSearchParams(window.location.search);
     const roomId = parseInt(urlParams.get('roomId'));
 

@@ -27,6 +27,7 @@ public class MafiaRoomServiceImpl implements MafiaRoomService {
     private final ApplicationEventPublisher eventPublisher;
     private final SimpMessagingTemplate messagingTemplate;
     private final MafiaPlayService mafiaPlayService;
+    private final UserActivityService userActivityService;
 
     @Override
     @Transactional
@@ -52,6 +53,7 @@ public class MafiaRoomServiceImpl implements MafiaRoomService {
                 .build();
 
         gameParticipantRepository.save(hostParticipant);
+        userActivityService.enterRoom(hostUserId, savedRoom.getId());
 
         return new MafiaRoomResponse(savedRoom);
     }
@@ -95,6 +97,7 @@ public class MafiaRoomServiceImpl implements MafiaRoomService {
                 .build();
 
         gameParticipantRepository.save(participant);
+        userActivityService.enterRoom(userId, roomId);
 
         messagingTemplate.convertAndSend(
                 "/sub/room/" + roomId + "/participants",
@@ -117,6 +120,7 @@ public class MafiaRoomServiceImpl implements MafiaRoomService {
 
         gameParticipantRepository.delete(targetParticipant);
         gameRoom.getParticipants().remove(targetParticipant); // 컬렉션에서도 동기화
+        userActivityService.leaveRoom(userId);
 
         // 방에 사람없으면 삭제
         if (gameRoom.getParticipants().isEmpty()) {
@@ -168,6 +172,12 @@ public class MafiaRoomServiceImpl implements MafiaRoomService {
         assignRolesToParticipants(
                 gameRoom.getParticipants(),
                 totalPlayers
+        );
+
+        userActivityService.startPlaying(
+                gameRoom.getParticipants().stream()
+                        .map(p -> p.getUser().getId())
+                        .toList()
         );
 
         eventPublisher.publishEvent(
