@@ -1,6 +1,7 @@
 package son.suck.muzik.service;
 
 import lombok.RequiredArgsConstructor;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import son.suck.muzik.config.JwtTokenProvider;
@@ -16,6 +17,8 @@ import son.suck.muzik.repository.GameParticipantRepository;
 import son.suck.muzik.repository.UserStatusRepository;
 import son.suck.muzik.repository.UsersRepository;
 
+import java.util.regex.Pattern;
+
 @Service
 @RequiredArgsConstructor
 @Transactional(readOnly = true)
@@ -25,6 +28,10 @@ public class UserServiceImpl implements UserService {
     private final GameHistoryResultRepository gameHistoryResultRepository;
     private final JwtTokenProvider jwtTokenProvider;
     private final UserStatusRepository userStatusRepository;
+    private final PasswordEncoder passwordEncoder;
+
+    // BCrypt 해시 형식: $2a$10$ + 53자
+    private static final Pattern BCRYPT_PATTERN = Pattern.compile("^\\$2[aby]\\$\\d{2}\\$[./A-Za-z0-9]{53}$");
 
     @Transactional
     @Override
@@ -38,7 +45,7 @@ public class UserServiceImpl implements UserService {
 
         Users user = Users.builder()
                 .loginId(request.getLoginId())
-                .password(request.getPassword()) //  스프링시큐리티 적용 예정
+                .password(passwordEncoder.encode(request.getPassword())) // BCrypt 해시로 저장
                 .nickname(request.getNickname())
                 .build();
 
@@ -57,7 +64,7 @@ public class UserServiceImpl implements UserService {
         Users user = usersRepository.findByLoginId(request.getLoginId())
                 .orElseThrow(() -> new IllegalArgumentException("아이디 또는 비밀번호가 일치하지 않습니다."));
 
-        if (!user.getPassword().equals(request.getPassword())) {
+        if (!matchesAndMigrate(user, request.getPassword())) {
             throw new IllegalArgumentException("아이디 또는 비밀번호가 일치하지 않습니다.");
         }
 
@@ -65,6 +72,29 @@ public class UserServiceImpl implements UserService {
         String token = jwtTokenProvider.createToken(user.getId(), user.getLoginId());
 
         return new LoginResponseDto(token, user.getId(), user.getNickname());
+    }
+
+    /**
+     * 비밀번호 검증 + 레거시 평문 비밀번호 무중단 마이그레이션
+     * - BCrypt 해시면 그대로 비교
+     * - 예전에 평문으로 저장된 계정이면 평문 비교 후, 일치하는 순간 BCrypt로 재저장
+     */
+    private boolean matchesAndMigrate(Users user, String rawPassword) {
+        String stored = user.getPassword();
+
+        if (isBcryptHash(stored)) {
+            return passwordEncoder.matches(rawPassword, stored);
+        }
+
+        if (stored != null && stored.equals(rawPassword)) {
+            user.updatePassword(passwordEncoder.encode(rawPassword)); // 트랜잭션 커밋 시 반영(dirty checking)
+            return true;
+        }
+        return false;
+    }
+
+    private static boolean isBcryptHash(String value) {
+        return value != null && BCRYPT_PATTERN.matcher(value).matches();
     }
 
     @Override

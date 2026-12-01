@@ -45,6 +45,11 @@ public class Users {
         this.nickname = nickname;
     }
 
+    // 비밀번호 변경 (BCrypt 해시값으로 저장)
+    public void updatePassword(String encodedPassword) {
+        this.password = encodedPassword;
+    }
+
     // 연관관계 편의 메서드
     public void setUserStatus(UserStatus userStatus) {
         this.userStatus = userStatus;
