@@ -312,7 +312,7 @@ async function joinRoom(roomId) {
 
         if (!response.ok) {
 
-            const message = await response.text();
+            const message = await readErrorMessage(response);
 
             alert(message || '방 입장에 실패했습니다.');
 
@@ -387,7 +387,7 @@ async function createRoom(event) {
 
         if (!response.ok) {
 
-            const message = await response.text();
+            const message = await readErrorMessage(response);
 
             alert(message || '방 생성에 실패했습니다.');
 

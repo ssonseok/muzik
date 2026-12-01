@@ -349,7 +349,7 @@ async function sendNominationVote() {
         if (!response.ok) {
 
             const message =
-                await response.text();
+                await readErrorMessage(response);
 
             alert(
                 message ||
@@ -404,7 +404,7 @@ async function sendDefenseVote(isAgree) {
         if (!response.ok) {
 
             const message =
-                await response.text();
+                await readErrorMessage(response);
 
             alert(
                 message ||
@@ -1433,7 +1433,7 @@ async function startGame() {
 
         if (!response.ok) {
 
-            const message = await response.text();
+            const message = await readErrorMessage(response);
 
             alert(
                 message || '게임 시작에 실패했습니다.'
@@ -1472,7 +1472,7 @@ async function restartGame() {
         console.log('restart 응답 상태:', response.status);
 
         if (!response.ok) {
-            const message = await response.text();
+            const message = await readErrorMessage(response);
 
             console.log('restart 응답 내용:', message);
 
@@ -1553,7 +1553,7 @@ async function sendNightAction() {
         if (!response.ok) {
 
             const message =
-                await response.text();
+                await readErrorMessage(response);
 
             alert(
                 message || '밤 행동에 실패했습니다.'
@@ -1605,7 +1605,7 @@ async function leaveRoom() {
 
         if (!response.ok) {
 
-            const message = await response.text();
+            const message = await readErrorMessage(response);
 
             alert(
                 message || '방 나가기에 실패했습니다.'

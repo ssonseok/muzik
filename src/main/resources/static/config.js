@@ -69,6 +69,20 @@ window.fetch = async function (input, init) {
 };
 
 // =====================================================
+// 서버 오류 메시지 읽기
+// 서버는 오류를 {"status":409,"code":"CONFLICT","message":"방이 가득 찼습니다."} 형식으로 보낸다
+// (GlobalExceptionHandler). 사용자에게는 message 만 보여준다. JSON 이 아니면 본문 그대로.
+// =====================================================
+async function readErrorMessage(response, fallback = '요청을 처리하지 못했습니다.') {
+    const text = await response.text();
+    try {
+        return JSON.parse(text).message || fallback;
+    } catch (e) {
+        return text || fallback;
+    }
+}
+
+// =====================================================
 // 접속 상태(Presence) 연결
 // 서버는 "웹소켓이 열려 있는지"로 온라인 여부를 판단한다.
 // 자체 웹소켓이 없는 페이지(게임 메뉴, 마피아 로비, 친구, 마이페이지)도 온라인으로 보이도록

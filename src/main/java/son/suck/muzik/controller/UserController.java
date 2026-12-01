@@ -24,12 +24,9 @@ public class UserController {
      */
     @PostMapping("/signup")
     public ResponseEntity<String> signup(@Valid @RequestBody SignupRequestDto request) {
-        try {
-            userService.signup(request);
-            return ResponseEntity.ok("회원가입이 완료되었습니다.");
-        } catch (IllegalArgumentException e) {
-            return ResponseEntity.badRequest().body(e.getMessage());
-        }
+        // 중복 아이디 등 실패는 GlobalExceptionHandler 가 400 으로 응답
+        userService.signup(request);
+        return ResponseEntity.ok("회원가입이 완료되었습니다.");
     }
 
     /**
@@ -37,13 +34,9 @@ public class UserController {
      * POST http://localhost:8080/api/users/login
      */
     @PostMapping("/login")
-    public ResponseEntity<?> login(@Valid @RequestBody LoginRequestDto request) {
-        try {
-            LoginResponseDto response = userService.login(request);
-            return ResponseEntity.ok(response); ///수정필요 8.15
-        } catch (IllegalArgumentException e) {
-            return ResponseEntity.badRequest().body(e.getMessage());
-        }
+    public ResponseEntity<LoginResponseDto> login(@Valid @RequestBody LoginRequestDto request) {
+        // 아이디/비밀번호 불일치는 GlobalExceptionHandler 가 400 으로 응답
+        return ResponseEntity.ok(userService.login(request));
     }
 
     @GetMapping("/{userId}/stats")
