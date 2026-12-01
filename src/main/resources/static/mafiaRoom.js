@@ -118,10 +118,7 @@ async function loadMyInfo() {
         );
 
         if (response.status === 401) {
-            alert('로그인이 만료되었습니다.');
-            localStorage.removeItem('accessToken');
-            window.location.href = 'index.html';
-            return;
+            return; // 알림·이동은 config.js 에서 공통 처리
         }
 
         if (!response.ok) {
@@ -157,10 +154,7 @@ async function loadParticipants() {
         );
 
         if (response.status === 401) {
-            alert('로그인이 만료되었습니다.');
-            localStorage.removeItem('accessToken');
-            window.location.href = 'index.html';
-            return;
+            return; // 알림·이동은 config.js 에서 공통 처리
         }
 
         if (!response.ok) {
@@ -1475,10 +1469,7 @@ async function startGame() {
         );
 
         if (response.status === 401) {
-            alert('로그인이 만료되었습니다.');
-            localStorage.removeItem('accessToken');
-            window.location.href = 'index.html';
-            return;
+            return; // 알림·이동은 config.js 에서 공통 처리
         }
 
         if (!response.ok) {

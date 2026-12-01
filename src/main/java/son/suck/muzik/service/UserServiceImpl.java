@@ -13,6 +13,7 @@ import son.suck.muzik.dto.SignupRequestDto;
 import son.suck.muzik.dto.UserStatsResponseDto;
 import son.suck.muzik.repository.GameHistoryResultRepository;
 import son.suck.muzik.repository.GameParticipantRepository;
+import son.suck.muzik.repository.UserStatusRepository;
 import son.suck.muzik.repository.UsersRepository;
 
 @Service
@@ -23,6 +24,7 @@ public class UserServiceImpl implements UserService {
     private final UsersRepository usersRepository;
     private final GameHistoryResultRepository gameHistoryResultRepository;
     private final JwtTokenProvider jwtTokenProvider;
+    private final UserStatusRepository userStatusRepository;
 
     @Transactional
     @Override
@@ -72,5 +74,16 @@ public class UserServiceImpl implements UserService {
         Integer maxScore = gameHistoryResultRepository.findMaxScoreByUserId(userId);
 
         return UserStatsResponseDto.of(totalGames, winCount, maxScore);
+    }
+
+    /**
+     * 로그아웃: 접속 상태를 OFFLINE으로 변경
+     * (JWT 특성상 서버에서 토큰 자체를 무효화하지는 않음 -> 프론트가 토큰을 삭제하고, 짧은 만료시간으로 위험을 제한)
+     */
+    @Transactional
+    @Override
+    public void logout(Long userId) {
+        userStatusRepository.findByUserId(userId)
+                .ifPresent(UserStatus::updateOffline);
     }
 }

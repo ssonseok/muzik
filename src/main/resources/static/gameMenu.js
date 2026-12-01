@@ -2,8 +2,8 @@ function initGameMenuPage() {
     const nickname = localStorage.getItem('nickname') || '플레이어';
 }
 
-window.logout = function() {
-    localStorage.clear();
+window.logout = async function() {
+    await logoutUser();
     alert('로그아웃 되었습니다.');
 
     if (typeof navigateTo === 'function') {

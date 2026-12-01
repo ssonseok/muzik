@@ -10,4 +10,5 @@ public interface UserService {
     //Long login(LoginRequestDto request);
     LoginResponseDto login(LoginRequestDto request);
     UserStatsResponseDto getUserStats(Long userId);
+    void logout(Long userId);
 }

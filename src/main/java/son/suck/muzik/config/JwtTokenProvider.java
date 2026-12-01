@@ -66,6 +66,15 @@ public class JwtTokenProvider {
     }
 
     /**
+     * 슬라이딩 만료: 남은 유효시간이 전체의 절반 미만이면 재발급 대상
+     * (예: 1시간 토큰 -> 30분 이상 지난 뒤 요청이 오면 새 토큰 발급)
+     */
+    public boolean shouldRenew(Claims claims) {
+        long remaining = claims.getExpiration().getTime() - System.currentTimeMillis();
+        return remaining < expiration / 2;
+    }
+
+    /**
      * "Bearer xxx" 형식에서 토큰만 추출
      */
     public static String stripBearer(String bearerToken) {

@@ -42,12 +42,10 @@ async function fetchRooms() {
             headers: getAuthHeaders(null)
         });
 
+        // 401(인증 만료)은 config.js 에서 공통 처리
         if (response.ok) {
             const rooms = await response.json();
             renderRoomList(rooms);
-        } else if (response.status === 401 || response.status === 403) {
-            alert("인증이 만료되었습니다. 다시 로그인해주세요.");
-            logout();
         }
     } catch (error) {
         console.error("방 목록 불러오기 실패:", error);
@@ -218,8 +216,8 @@ function renderLobbyFriends(friends) {
 }
 
 // 로그아웃
-function logout() {
-    localStorage.clear();
+async function logout() {
+    await logoutUser();
     window.location.href = 'index.html';
 }
 

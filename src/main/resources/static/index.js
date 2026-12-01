@@ -523,9 +523,8 @@ async function navigateTo(pageName) {
     }
 }
 document.addEventListener('DOMContentLoaded', function() {
-    const accessToken = localStorage.getItem('accessToken');
-
-    if (accessToken) {
+    // 토큰이 "있는지"가 아니라 "만료되지 않았는지"로 판단 (config.js)
+    if (isLoggedIn()) {
         navigateTo('gameMenu');
     }
 });

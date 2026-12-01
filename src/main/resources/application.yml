@@ -16,4 +16,4 @@ spring:
 
 jwt:
   secret: "${JWT_SECRET}"
-  expiration: 86400000
+  expiration: 3600000 # 1시간 (사용 중이면 슬라이딩 갱신)
