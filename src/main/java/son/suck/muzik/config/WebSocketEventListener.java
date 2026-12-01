@@ -7,10 +7,13 @@ import org.springframework.messaging.simp.stomp.StompHeaderAccessor;
 import org.springframework.stereotype.Component;
 import org.springframework.web.socket.messaging.SessionConnectEvent;
 import org.springframework.web.socket.messaging.SessionDisconnectEvent;
+import org.springframework.web.socket.messaging.SessionSubscribeEvent;
 import son.suck.muzik.service.PresenceService;
 import son.suck.muzik.service.RoomLeaveScheduler;
 
 import java.util.Map;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 /**
  * 웹소켓 연결/끊김 이벤트의 단일 처리 지점
@@ -20,6 +23,8 @@ import java.util.Map;
 @Component
 @RequiredArgsConstructor
 public class WebSocketEventListener {
+
+    private static final Pattern ROOM_CHANNEL = Pattern.compile("^/sub/room/(\\d+)/.+$");
 
     private final PresenceService presenceService;
     private final RoomLeaveScheduler roomLeaveScheduler;
@@ -59,10 +64,36 @@ public class WebSocketEventListener {
 
         Long roomId = (Long) attributes.get("roomId");
         Long userId = (Long) attributes.get("userId");
-        String nickname = (String) attributes.get("nickname");
 
         if (roomId != null && userId != null) {
-            roomLeaveScheduler.scheduleLeave(roomId, userId, nickname);
+            roomLeaveScheduler.scheduleLeave(roomId, userId);
         }
+    }
+
+    /**
+     * 마피아 방 채널(/sub/room/{roomId}/...) 구독 = 이 연결이 그 방 화면이라는 뜻
+     * - 세션에 roomId 기록 -> 끊기면 자동 퇴장 예약 (기존: 마피아는 끊김 처리가 없어 유령 참가자 발생)
+     * - 새로고침으로 다시 구독하면 예약된 퇴장 취소
+     * 구독 권한(참가자만)은 StompAuthorizationInterceptor 가 먼저 검사하므로 여기 도달하면 참가자다.
+     * (노래퀴즈는 /topic/rooms/{id} 를 쓰고, ENTER 메시지에서 같은 처리를 한다)
+     */
+    @EventListener
+    public void handleSubscribe(SessionSubscribeEvent event) {
+        StompHeaderAccessor accessor = StompHeaderAccessor.wrap(event.getMessage());
+        String destination = accessor.getDestination();
+        Map<String, Object> attributes = accessor.getSessionAttributes();
+        if (destination == null || attributes == null) {
+            return;
+        }
+
+        Matcher matcher = ROOM_CHANNEL.matcher(destination);
+        Long userId = (Long) attributes.get("userId");
+        if (!matcher.matches() || userId == null) {
+            return;
+        }
+
+        Long roomId = Long.valueOf(matcher.group(1));
+        attributes.put("roomId", roomId);
+        roomLeaveScheduler.cancelLeave(roomId, userId);
     }
 }
