@@ -11,6 +11,9 @@ import son.suck.muzik.repository.UsersRepository;
 import son.suck.muzik.service.RoomChangedEvent.Change;
 
 import java.util.List;
+import java.util.Optional;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 /**
  * 모든 게임이 공통으로 쓰는 방 관리 (생성 / 입장 / 퇴장 / 대기 목록).
@@ -102,21 +105,37 @@ public class RoomService {
                 .findFirst()
                 .orElseThrow(() -> new IllegalArgumentException("해당 방의 참여자가 아닙니다. User ID: " + userId));
 
+        String nickname = target.getUser().getNickname();
         room.getParticipants().remove(target);
         gameParticipantRepository.delete(target);
         userActivityService.leaveRoom(userId);
 
         if (room.getParticipants().isEmpty()) {
             gameRoomRepository.delete(room);
-            publish(room, Change.LEFT, true);
+            publishLeft(room, true, userId, nickname);
             return true;
         }
 
         if (target.isHost()) {
             room.getParticipants().get(0).updateHost(true);
         }
-        publish(room, Change.LEFT, false);
+        publishLeft(room, false, userId, nickname);
         return false;
+    }
+
+    /** 자동 퇴장 판단용: 방 종류·상태와 현재 참가자 (방이 없으면 empty) */
+    @Transactional(readOnly = true)
+    public Optional<RoomSnapshot> snapshot(Long roomId) {
+        return gameRoomRepository.findById(roomId)
+                .map(room -> new RoomSnapshot(
+                        room.getRoomType(),
+                        room.getRoomStatus(),
+                        room.getParticipants().stream()
+                                .map(p -> p.getUser().getId())
+                                .collect(Collectors.toUnmodifiableSet())));
+    }
+
+    public record RoomSnapshot(RoomType roomType, RoomStatus status, Set<Long> participantIds) {
     }
 
     /**
@@ -126,6 +145,11 @@ public class RoomService {
      */
     private void publish(GameRoom room, Change change, boolean roomDeleted) {
         eventPublisher.publishEvent(new RoomChangedEvent(room.getId(), room.getRoomType(), change, roomDeleted));
+    }
+
+    private void publishLeft(GameRoom room, boolean roomDeleted, Long userId, String nickname) {
+        eventPublisher.publishEvent(new RoomChangedEvent(
+                room.getId(), room.getRoomType(), Change.LEFT, roomDeleted, userId, nickname));
     }
 
     private boolean isParticipant(GameRoom room, Long userId) {

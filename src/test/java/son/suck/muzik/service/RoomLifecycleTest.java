@@ -13,6 +13,7 @@ import org.springframework.messaging.simp.SimpMessagingTemplate;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.util.ReflectionTestUtils;
 import son.suck.muzik.domain.*;
+import son.suck.muzik.dto.ChatMessageDto;
 import son.suck.muzik.dto.CreateRoomRequest;
 import son.suck.muzik.dto.GameRoomResponse;
 import son.suck.muzik.dto.MafiaCreateRoomRequestDto;
@@ -55,6 +56,8 @@ class RoomLifecycleTest {
     GameRoomService muzik;
     @Autowired
     MafiaRoomService mafia;
+    @Autowired
+    RoomService roomService;
 
     @MockitoBean
     SimpMessagingTemplate messagingTemplate;
@@ -334,6 +337,38 @@ class RoomLifecycleTest {
         muzik.enterRoom(roomId, a);
 
         verifyNoInteractions(messagingTemplate);
+    }
+
+    @Test
+    @DisplayName("[노래퀴즈] 퇴장하면 방 채팅에 '○○님이 퇴장하셨습니다' 안내 ([나가기]·연결 끊김 공통)")
+    void muzikLeaveNotice() {
+        Long roomId = createMuzik(a, 4);
+        muzik.enterRoom(roomId, b);
+        nextRequest();
+        clearInvocations(messagingTemplate);
+
+        muzik.leaveRoom(roomId, b);
+
+        ArgumentCaptor<Object> payload = ArgumentCaptor.forClass(Object.class);
+        verify(messagingTemplate).convertAndSend(eq("/topic/rooms/" + roomId), payload.capture());
+        ChatMessageDto notice = (ChatMessageDto) payload.getValue();
+        assertThat(notice.getType()).isEqualTo("LEAVE");
+        assertThat(notice.getMessage()).isEqualTo("b님이 퇴장하셨습니다.");
+    }
+
+    @Test
+    @DisplayName("자동 퇴장 판단용 스냅샷: 방 종류·상태·참가자, 없는 방은 empty")
+    void snapshot() {
+        Long roomId = createMafia(a, 4);
+        mafia.joinRoom(roomId, b);
+        nextRequest();
+
+        assertThat(roomService.snapshot(roomId)).hasValueSatisfying(s -> {
+            assertThat(s.roomType()).isEqualTo(RoomType.mafia);
+            assertThat(s.status()).isEqualTo(RoomStatus.WAITING);
+            assertThat(s.participantIds()).containsExactlyInAnyOrder(a, b);
+        });
+        assertThat(roomService.snapshot(999_999L)).isEmpty();
     }
 
     @Test
