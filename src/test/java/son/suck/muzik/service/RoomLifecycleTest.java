@@ -40,7 +40,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
         "logging.level.org.hibernate.engine.internal.StatisticalLoggingSessionEventListener=WARN"
 })
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
-@Import({GameRoomServiceImpl.class, MafiaRoomServiceImpl.class, UserActivityService.class})
+@Import({GameRoomServiceImpl.class, MafiaRoomServiceImpl.class, UserActivityService.class, RoomService.class})
 class RoomLifecycleTest {
 
     @Autowired
@@ -130,13 +130,15 @@ class RoomLifecycleTest {
     }
 
     @Test
-    @DisplayName("[마피아] 이미 들어간 방에 다시 입장하면 오류")
+    @DisplayName("[마피아] 이미 들어간 방에 다시 입장하면 아무 일 없이 성공 (변경: 기존엔 오류 -> 노래퀴즈와 통일)")
     void mafiaJoinTwice() {
         Long roomId = createMafia(a, 4);
         mafia.joinRoom(roomId, b);
         nextRequest();
+        mafia.joinRoom(roomId, b);
+        nextRequest();
 
-        assertThatThrownBy(() -> mafia.joinRoom(roomId, b)).isInstanceOf(IllegalStateException.class);
+        assertParticipants(roomId, "a", "b");
     }
 
     @Test
@@ -284,11 +286,11 @@ class RoomLifecycleTest {
     }
 
     @Test
-    @DisplayName("[마피아] 참가하지 않은 방에서 퇴장하면 오류")
+    @DisplayName("[마피아] 참가하지 않은 방에서 퇴장하면 IllegalArgumentException (변경: 기존 IllegalStateException -> 노래퀴즈와 통일)")
     void mafiaLeaveNotParticipant() {
         Long roomId = createMafia(a, 4);
 
-        assertThatThrownBy(() -> mafia.leaveRoom(roomId, b)).isInstanceOf(IllegalStateException.class);
+        assertThatThrownBy(() -> mafia.leaveRoom(roomId, b)).isInstanceOf(IllegalArgumentException.class);
     }
 
     // ===== helpers =====

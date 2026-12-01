@@ -16,6 +16,7 @@ import son.suck.muzik.dto.MafiaParticipantResponse;
 import son.suck.muzik.service.MafiaPlayService;
 import son.suck.muzik.service.MafiaRoomService;
 import son.suck.muzik.service.MafiaRoomServiceImpl;
+import son.suck.muzik.service.RoomService;
 import son.suck.muzik.service.UserActivityService;
 
 import java.util.ArrayList;
@@ -46,7 +47,7 @@ import static org.mockito.Mockito.verify;
         "logging.level.org.hibernate.engine.internal.StatisticalLoggingSessionEventListener=WARN"
 })
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
-@Import({MafiaRoomServiceImpl.class, UserActivityService.class})
+@Import({MafiaRoomServiceImpl.class, UserActivityService.class, RoomService.class})
 class MafiaRoomQueryCountTest {
 
     static final int ROOM_SIZE_AFTER_JOIN = 12;

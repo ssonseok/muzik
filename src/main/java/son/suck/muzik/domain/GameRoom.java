@@ -52,6 +52,7 @@ public class GameRoom {
     private Integer musicCount;
 
     @OneToMany(mappedBy = "gameRoom", cascade = CascadeType.ALL, orphanRemoval = true)
+    @OrderBy("id") // 입장 순서 보장 (방장 위임 시 "가장 먼저 들어온 사람")
     private List<GameParticipant> participants = new ArrayList<>();
 
     @Builder
