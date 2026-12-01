@@ -80,9 +80,6 @@ const defenseDisagreeBtn =
 const defenseQuestion =
     document.getElementById('defenseQuestion');
 let defenseTargetNickname = null;
-let mafiaChatSubscription = null;
-let policeSubscription = null;
-let soldierShieldSubscription = null;
 let currentDay = 1;
 let isFirstNight = true;
 let defenseTargetParticipantId = null;
@@ -118,10 +115,7 @@ async function loadMyInfo() {
         );
 
         if (response.status === 401) {
-            alert('로그인이 만료되었습니다.');
-            localStorage.removeItem('accessToken');
-            window.location.href = 'index.html';
-            return;
+            return; // 알림·이동은 config.js 에서 공통 처리
         }
 
         if (!response.ok) {
@@ -157,10 +151,7 @@ async function loadParticipants() {
         );
 
         if (response.status === 401) {
-            alert('로그인이 만료되었습니다.');
-            localStorage.removeItem('accessToken');
-            window.location.href = 'index.html';
-            return;
+            return; // 알림·이동은 config.js 에서 공통 처리
         }
 
         if (!response.ok) {
@@ -527,26 +518,8 @@ function renderMyInfo(data) {
 
         mafiaChatArea.style.display = 'flex';
 
-        if (!mafiaChatSubscription &&
-            stompClient &&
-            stompClient.connected) {
-
-            mafiaChatSubscription = stompClient.subscribe(
-                `/sub/room/${roomId}/mafia-chat`,
-                function (message) {
-
-                    const chatData =
-                        JSON.parse(message.body);
-
-                    console.log(
-                        'Mafia Chat:',
-                        chatData
-                    );
-
-                    handleMafiaChatMessage(chatData);
-                }
-            );
-        }
+        // 마피아 채팅 수신은 subscribeRoom()의 /user/queue/mafia-chat 에서 처리
+        // (서버가 현재 마피아인 사람에게만 보내므로 역할별 구독이 필요 없음)
 
         mafiaChatInput.disabled = !data.alive;
         mafiaChatSendBtn.disabled = !data.alive;
@@ -562,58 +535,7 @@ function renderMyInfo(data) {
         mafiaChatSendBtn.disabled = true;
     }
 
-    // ================================
-    // 경찰 조사 결과 구독
-    // ================================
-    if (data.mafiaRole === 'POLICE') {
-
-        if (!policeSubscription &&
-            stompClient &&
-            stompClient.connected) {
-
-            policeSubscription = stompClient.subscribe(
-                `/sub/room/${roomId}/police`,
-                function (message) {
-
-                    const policeData =
-                        JSON.parse(message.body);
-
-                    console.log(
-                        '경찰 조사 결과:',
-                        policeData
-                    );
-
-                    handlePoliceInvestigationResult(
-                        policeData
-                    );
-                }
-            );
-        }
-    }
-
-    // ================================
-    // 군인 방패 발동 결과 구독
-    // ================================
-    if (data.mafiaRole === 'SOLDIER') {
-
-        if (!soldierShieldSubscription &&
-            stompClient &&
-            stompClient.connected) {
-
-            soldierShieldSubscription = stompClient.subscribe(
-                `/sub/room/${roomId}/soldier`,
-                function (message) {
-
-                    const soldierData =
-                        JSON.parse(message.body);
-
-                    handleSoldierShieldMessage(
-                        soldierData
-                    );
-                }
-            );
-        }
-    }
+    // 경찰 조사 결과 / 군인 방패 알림도 subscribeRoom()의 /user/queue/** 에서 수신
 
     // ================================
     // 역할 표시
@@ -963,6 +885,23 @@ function subscribeRoom() {
             handleGameEnd(data);
         }
     );
+
+    // ============================
+    // 개인 메시지 (/user/queue/**)
+    // 서버가 "지금 그 역할인 사람"에게만 보내므로 역할과 무관하게 한 번만 구독한다.
+    // ============================
+
+    stompClient.subscribe('/user/queue/mafia-chat', function (message) {
+        handleMafiaChatMessage(JSON.parse(message.body));
+    });
+
+    stompClient.subscribe('/user/queue/police', function (message) {
+        handlePoliceInvestigationResult(JSON.parse(message.body));
+    });
+
+    stompClient.subscribe('/user/queue/soldier', function (message) {
+        handleSoldierShieldMessage(JSON.parse(message.body));
+    });
 
     console.log('방 구독 완료:', roomId);
 }
@@ -1475,10 +1414,7 @@ async function startGame() {
         );
 
         if (response.status === 401) {
-            alert('로그인이 만료되었습니다.');
-            localStorage.removeItem('accessToken');
-            window.location.href = 'index.html';
-            return;
+            return; // 알림·이동은 config.js 에서 공통 처리
         }
 
         if (!response.ok) {

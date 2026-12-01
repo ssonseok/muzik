@@ -3,6 +3,7 @@ package son.suck.muzik.controller;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 import son.suck.muzik.dto.LoginRequestDto;
 import son.suck.muzik.dto.LoginResponseDto;
@@ -49,5 +50,14 @@ public class UserController {
     public ResponseEntity<UserStatsResponseDto> getUserStats(@PathVariable("userId") Long userId) {
         return ResponseEntity.ok(userService.getUserStats(userId));
     }
-    //로그아웃 미구현(10.2)
+
+    /**
+     * 3. 로그아웃 API (접속 상태 OFFLINE 처리)
+     * POST http://localhost:8080/api/users/logout
+     */
+    @PostMapping("/logout")
+    public ResponseEntity<Void> logout(@AuthenticationPrincipal(expression = "userId") Long userId) {
+        userService.logout(userId);
+        return ResponseEntity.ok().build();
+    }
 }

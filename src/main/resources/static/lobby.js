@@ -42,12 +42,10 @@ async function fetchRooms() {
             headers: getAuthHeaders(null)
         });
 
+        // 401(인증 만료)은 config.js 에서 공통 처리
         if (response.ok) {
             const rooms = await response.json();
             renderRoomList(rooms);
-        } else if (response.status === 401 || response.status === 403) {
-            alert("인증이 만료되었습니다. 다시 로그인해주세요.");
-            logout();
         }
     } catch (error) {
         console.error("방 목록 불러오기 실패:", error);
@@ -90,7 +88,6 @@ if (createRoomForm) {
         e.preventDefault();
 
         const createData = {
-            hostUserId: parseInt(userId),
             roomName: document.getElementById('roomName').value,
             maxPlayers: parseInt(document.getElementById('maxPlayers').value),
             password: document.getElementById('password').value,
@@ -125,7 +122,7 @@ if (createRoomForm) {
 // 방 입장 요청 (POST)
 async function enterRoom(roomId) {
     try {
-        const response = await fetch(`${ROOMS_API}/${roomId}/enter?userId=${userId}`, {
+        const response = await fetch(`${ROOMS_API}/${roomId}/enter`, {
             method: 'POST',
             headers: getAuthHeaders(null)
         });
@@ -148,7 +145,7 @@ async function fetchLobbyFriendList() {
     if (!friendListContainer) return;
 
     try {
-        const response = await fetch(`${SERVER_URL}/api/friends?userId=${userId}`, {
+        const response = await fetch(`${SERVER_URL}/api/friends`, {
             method: 'GET',
             headers: getAuthHeaders(null)
         });
@@ -219,8 +216,8 @@ function renderLobbyFriends(friends) {
 }
 
 // 로그아웃
-function logout() {
-    localStorage.clear();
+async function logout() {
+    await logoutUser();
     window.location.href = 'index.html';
 }
 

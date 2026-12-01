@@ -39,26 +39,41 @@ public class GamePlayServiceImpl implements GamePlayService {
         GameRoom gameRoom = gameRoomRepository.findById(message.getRoomId())
                 .orElseThrow(() -> new IllegalArgumentException("존재하지 않는 방입니다."));
 
-        Users user = usersRepository.findByNickname(message.getSender())
-                .orElseThrow(() -> new IllegalArgumentException("존재하지 않는 유저닉네임입니다: " + message.getSender()));
+        // senderId는 컨트롤러가 JWT 세션 값으로 채워준 신뢰할 수 있는 값
+        GameParticipant participant = findParticipant(gameRoom, message.getSenderId());
+        Users user = participant.getUser();
 
         // DB 저장은 enterRoom에서 이미 끝났으므로, 현재 최신 인원수만 가져와서 메시지 생성
         int currentCount = gameRoom.getParticipants().size();
 
         message.setType("ENTER");
+        message.setSender(user.getNickname());
         message.setMessage(user.getNickname() + "님이 입장하셨습니다. [" + currentCount + "/" + gameRoom.getMaxPlayers() + "]");
 
         return message;
     }
 
     /**
-     * 게임 시작 -> 방장만 시작하는거 화면에서 구현할지 여기에 추가할지
+     * 게임 시작 -> 방장만 가능, 이미 진행 중이면 거부
      */
     @Override
     @Transactional
     public ChatMessageDto processStart(ChatMessageDto message) {
         GameRoom gameRoom = gameRoomRepository.findById(message.getRoomId())
                 .orElseThrow(() -> new IllegalArgumentException("방을 찾을 수 없습니다."));
+
+        GameParticipant requester = findParticipant(gameRoom, message.getSenderId());
+        if (!requester.isHost()) {
+            message.setType("TALK");
+            message.setMessage("방장만 게임을 시작할 수 있습니다.");
+            return message;
+        }
+
+        if ("PLAYING".equals(gameRoom.getRoomStatus())) {
+            message.setType("TALK");
+            message.setMessage("이미 게임이 진행 중입니다.");
+            return message;
+        }
 
         gameRoom.updateStatus("PLAYING");
 
@@ -123,12 +138,8 @@ public class GamePlayServiceImpl implements GamePlayService {
         // 정답을 맞춘 경우
         if (!userSubmit.isEmpty() && correctAnswer.equals(userSubmit)) {
 
-            for (GameParticipant participant : gameRoom.getParticipants()) {
-                if (participant.getUser().getNickname().equals(message.getSender())) {
-                    participant.addScore(10);
-                    break;
-                }
-            }
+            // 닉네임이 아닌 userId 기준으로 점수 부여
+            findParticipant(gameRoom, message.getSenderId()).addScore(10);
 
             // 다음 라운드가 남아있는 경우
             if (session.hasNextRound()) {
@@ -166,6 +177,13 @@ public class GamePlayServiceImpl implements GamePlayService {
         return message;
     }
 
+    private GameParticipant findParticipant(GameRoom gameRoom, Long userId) {
+        return gameRoom.getParticipants().stream()
+                .filter(p -> p.getUser().getId().equals(userId))
+                .findFirst()
+                .orElseThrow(() -> new IllegalStateException("해당 방의 참가자가 아닙니다."));
+    }
+
     private String normalizeAnswer(String input) {
         if (input == null) return "";
         return input.replaceAll("[^a-zA-Z0-9가-힣]", "").toLowerCase();
@@ -189,8 +207,8 @@ public class GamePlayServiceImpl implements GamePlayService {
 
         String sender = message.getSender();
 
-        // 스킵 투표 등록
-        boolean isNewVote = session.addSkipVote(sender);
+        // 스킵 투표 등록 (userId 기준)
+        boolean isNewVote = session.addSkipVote(message.getSenderId());
         if (!isNewVote) {
             message.setType("TALK");
             message.setMessage(sender + "님은 이미 스킵에 투표하셨습니다.");

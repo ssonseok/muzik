@@ -1,0 +1,53 @@
+# CLAUDE.md
+
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+
+## Project
+
+"Suckerson's AZIT" (deployed at https://suckerson.shop via Cloudtype): a solo-developed Spring Boot web service with two real-time multiplayer games — **muzik** (노래 제목 맞히기, song-title quiz over YouTube) and **mafia** — plus login-free mini pages (roulette, drag-to-sum-10). The developer communicates in Korean; code comments and user-facing messages are Korean.
+
+## Commands
+
+Gradle wrapper, Java 17, Spring Boot 3.5. On Windows use `.\gradlew.bat` (or `./gradlew` from Git Bash).
+
+```
+./gradlew bootRun                      # run locally (http://localhost:8080, Swagger at /swagger-ui.html)
+./gradlew build                        # compile + test
+./gradlew compileJava                  # fastest compile check
+./gradlew test --tests "son.suck.muzik.SomeTest"            # single test class
+./gradlew test --tests "son.suck.muzik.SomeTest.methodName" # single test method
+```
+
+- Tests: auth/authz tests under `src/test/java/son/suck/muzik/{config,service}` run without a DB (`@WebMvcTest` + `@Import(SecurityConfig, JwtTokenProvider)`, or plain Mockito; fixtures in `support/Fixtures`, `support/TestTokens`). `MuzikApplicationTests` (context load) needs a live DB; `src/test/java/mafia/MafiaGameTest.java` is fully commented out. To run only DB-free tests: `./gradlew test --tests "son.suck.muzik.config.*" --tests "son.suck.muzik.service.*"`.
+- Requires a MariaDB instance. `application.properties` and `application.yml` are both **git-ignored** (though `application.yml` is still tracked from before). The local `application.properties` supplies defaults (`localhost:3306/muzik`); deployment supplies env vars `SPRING_DATASOURCE_URL/USERNAME/PASSWORD`, `SPRING_JPA_HIBERNATE_DDL_AUTO`, `JWT_SECRET` (Base64). Schema is managed by `ddl-auto`, no migrations.
+- Frontend is plain HTML/JS in `src/main/resources/static/` served by Spring — no build step. `config.js` sets `SERVER_URL = window.location.origin` and `API_BASE`; pages include it before their own script.
+
+## Architecture
+
+Layered packages under `son.suck.muzik`: `controller` → `service` (interface + `*Impl` pair for every service) → `repository` (Spring Data JPA) → `domain` (entities/enums), with `dto/` for request/response and `config/` for security + WebSocket.
+
+### Shared room model
+Both games use the **same tables**: `GameRoom` (discriminated by `RoomType` enum `muzik`/`mafia`, lowercase) and `GameParticipant` (user↔room). Consequently `GameParticipant` mixes muzik fields (`currentScore`) with mafia fields (`mafiaRole`, `isAlive`, `isSoldierShieldUsed`), and `GameRoom` has muzik-only fields (`genre`, years, `musicCount`) that mafia rooms fill with dummy values via `miniGameRoomBuilder()`. `roomStatus` is a free-form String (`"WAITING"`, `"PLAYING"`, `"END"`), while mafia phase is the `GamePhase` enum. `UserStatus` (shares PK with `Users` via `@MapsId`) tracks ONLINE/IN_ROOM/PLAYING/OFFLINE, updated from login, room enter/leave and WebSocket connect/disconnect events.
+
+### In-progress game state lives in memory, not the DB
+- muzik: `GamePlayServiceImpl.activeGames` (`Map<roomId, GameSession>`) holds the playlist, current round and skip votes.
+- mafia: `MafiaPlayServiceImpl` holds night actions, nomination votes, defense votes and execution targets in `ConcurrentHashMap`s keyed by roomId; `MafiaPhaseServiceImpl.roomTimers` holds the scheduled phase task per room.
+State is lost on restart and is single-instance only. Cleanup must be done explicitly when a room ends or is deleted.
+
+### Authentication & authorization
+JWT (`JwtTokenProvider`, `JwtAuthenticationFilter`, principal = `UserPrincipal(userId, loginId)`). **Never take the acting user's id from the client** (no `?userId=`, no `hostUserId`/`senderId` in bodies).
+- REST: everything except signup/login/static/swagger/`/ws` requires auth; controllers take `@AuthenticationPrincipal(expression = "userId") Long userId`. Unauthenticated → 401 (`HttpStatusEntryPoint`).
+- STOMP: CONNECT without a valid token is rejected (`WebSocketConfig`); the token's `userId` goes into session attributes and `accessor.setUser(new StompPrincipal(userId))`. `@MessageMapping` handlers read `userId` from session attributes. muzik's `GameWebSocketController` additionally pins `roomId`/`nickname` into the session on `ENTER` and overwrites client-sent `roomId`/`sender` afterwards.
+- `StompAuthorizationInterceptor`: client SEND only to `/app/**` (direct SEND to broker prefixes would be broadcast unchecked); SUBSCRIBE to `/sub/room/{id}/**` only for participants of that room; direct `/queue/**` subscribe is blocked.
+- Role-private mafia messages (mafia chat, police result, soldier shield) are sent with `convertAndSendToUser(userId, "/queue/...")` to whoever currently has the role; clients subscribe once to `/user/queue/{mafia-chat|police|soldier}`.
+- Token: 1h lifetime with sliding renewal — the filter returns a fresh token in `X-New-Token` when under half the lifetime remains. `static/config.js` wraps `window.fetch` to store that header, always send the latest token, and handle 401 globally (clear storage, go to `index.html`); it also deletes expired tokens on page load and exposes `isLoggedIn()` / `logoutUser()` (calls `POST /api/users/logout`, sets `UserStatus` OFFLINE). Pages must load `config.js` before their own script.
+- Passwords are BCrypt; `UserServiceImpl.matchesAndMigrate` re-hashes legacy plaintext passwords on successful login.
+
+### Real-time messaging
+Single STOMP endpoint `/ws` (SockJS), app prefix `/app`, simple broker on `/topic`, `/sub`, `/queue` (user prefix `/user`).
+- **muzik**: everything goes through one handler, `/app/game/chat`, which dispatches on `ChatMessageDto.type` (`ENTER`/`START`/`SKIP`/else = answer check) and broadcasts the result to `/topic/rooms/{roomId}`. Lobby room list is re-broadcast on `/topic/lobby` after any create/enter/leave.
+- **mafia**: player actions are **REST** (`/api/mafia/night/action`, `/vote/nomination`, `/vote/defense`), chat is STOMP (`/app/room/{id}/chat`, `/mafia-chat`), and server pushes go to `/sub/room/{id}/{phase|game|chat|participants|game-end}` plus the per-user queues above. Phase results are computed only by the server timer (no public "calculate" endpoint). `/participants` only carries the string `"UPDATE"`; clients then re-fetch the list via REST.
+- Disconnect handling exists in **two** places (`WebSocketEventListener` and `GameWebSocketController.handleWebSocketDisconnectListener`), both calling `gameRoomService.leaveRoom` — keep that in mind when touching leave logic.
+
+### Mafia game loop
+`MafiaRoomServiceImpl.startGame` assigns roles and publishes `MafiaStartEventDto`; `MafiaPhaseServiceImpl` listens and drives a timer chain on `ThreadPoolTaskScheduler` (`SchedulerConfig`): WAITING(10s) → NIGHT(30s) → night result → DAY(30+5n s) → VOTE(15+2n s) → (DEFENSE 15s if a single top-voted target) → NIGHT …, each transition persisted via `updateRoomPhase` and broadcast to `/sub/room/{id}/phase`. `MafiaPlayServiceImpl` resolves results and calls `checkGameEndCondition` (mafia ≥ citizens, or no mafia). Several result messages are sent in `TransactionSynchronization.afterCommit` so clients don't read stale state.

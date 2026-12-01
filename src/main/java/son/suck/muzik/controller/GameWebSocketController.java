@@ -14,6 +14,8 @@ import son.suck.muzik.dto.ChatMessageDto;
 import son.suck.muzik.service.GamePlayService;
 import son.suck.muzik.service.GameRoomService;
 
+import java.util.Map;
+
 @Slf4j
 @Controller
 @RequiredArgsConstructor
@@ -31,23 +33,47 @@ public class GameWebSocketController {
     public void broadcastMessage(@Payload ChatMessageDto message,
                                  SimpMessageHeaderAccessor headerAccessor) {
 
+        Map<String, Object> sessionAttributes = headerAccessor.getSessionAttributes();
+
+        // 보낸 사람은 클라이언트가 보낸 값이 아니라, CONNECT 시 JWT로 검증해 세션에 넣어둔 userId로 판단
+        Long userId = (sessionAttributes == null) ? null : (Long) sessionAttributes.get("userId");
+        if (userId == null) {
+            throw new IllegalStateException("로그인이 필요합니다.");
+        }
+        message.setSenderId(userId);
+
         ChatMessageDto processedMessage;
 
         // 방 입장 (ENTER)
         if ("ENTER".equals(message.getType())) {
-            // 웹소켓 세션 속성에 roomId, userId, nickname 바인딩 (퇴장 이벤트 등 처리를 위해 저장)
-            if (headerAccessor.getSessionAttributes() != null) {
-                headerAccessor.getSessionAttributes().put("roomId", message.getRoomId());
-                headerAccessor.getSessionAttributes().put("userId", message.getSenderId());
-                headerAccessor.getSessionAttributes().put("nickname", message.getSender());
-            }
-            //  서비스의 processEnter를 호출하여 DB 검증 및 입장 메시지 처리
+            // 참가자 검증 + DB의 닉네임으로 sender 설정
             processedMessage = gamePlayService.processEnter(message);
 
+            // 퇴장 이벤트 처리 및 이후 메시지 검증용으로 세션에 저장 (userId는 덮어쓰지 않음)
+            sessionAttributes.put("roomId", processedMessage.getRoomId());
+            sessionAttributes.put("nickname", processedMessage.getSender());
+
             messagingTemplate.convertAndSend("/topic/lobby", gameRoomService.getWaitingRooms());
+        } else {
+            // ENTER 이후 메시지는 세션에 저장된(검증된) 방/닉네임만 사용 -> 다른 방 위조 전송 차단
+            Long roomId = (Long) sessionAttributes.get("roomId");
+            if (roomId == null) {
+                throw new IllegalStateException("방 입장 정보가 없습니다.");
+            }
+            message.setRoomId(roomId);
+            message.setSender((String) sessionAttributes.get("nickname"));
+            processedMessage = handleGameMessage(message);
         }
+
+        // 구독 주소 예시: /topic/rooms/1
+        messagingTemplate.convertAndSend("/topic/rooms/" + message.getRoomId(), processedMessage);
+    }
+
+    private ChatMessageDto handleGameMessage(ChatMessageDto message) {
+        ChatMessageDto processedMessage;
+
         // 게임 시작
-        else if ("START".equals(message.getType())) {
+        if ("START".equals(message.getType())) {
             processedMessage = gamePlayService.processStart(message);
         }
         // 라운드 스킵 투표
@@ -58,9 +84,7 @@ public class GameWebSocketController {
         else {
             processedMessage = gamePlayService.checkAnswer(message);
         }
-
-        // 구독 주소 예시: /topic/rooms/1
-        messagingTemplate.convertAndSend("/topic/rooms/" + message.getRoomId(), processedMessage);
+        return processedMessage;
     }
     /**
      * 유저가 브라우저 탭을 닫거나 네트워크가 끊겨 웹소켓 세션이 종료될 때 자동 실행

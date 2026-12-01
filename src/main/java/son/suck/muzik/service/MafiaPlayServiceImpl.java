@@ -269,9 +269,9 @@ public class MafiaPlayServiceImpl implements MafiaPlayService {
                         PoliceInvestigationResultResponseDto responseDto =
                                 new PoliceInvestigationResultResponseDto(targetId, targetNickname, isMafia);
 
-                        String destination = "/sub/room/" + action.getRoomId() + "/police";
-
-                        messagingTemplate.convertAndSend(destination, responseDto);
+                        // 조사한 경찰 본인에게만 개인 전송
+                        messagingTemplate.convertAndSendToUser(
+                                String.valueOf(policeUserId), "/queue/police", responseDto);
 
                         log.info("방 [{}] 경찰(유저ID: {}) 조사 완료 -> 대상: {} (마피아 여부: {})",
                                 action.getRoomId(), policeUserId, targetNickname, isMafia);
@@ -316,8 +316,10 @@ public class MafiaPlayServiceImpl implements MafiaPlayService {
 
                 targetParticipant.useSoldierShield();
 
-                messagingTemplate.convertAndSend(
-                        "/sub/room/" + roomId + "/soldier",
+                // 공격받은 군인 본인에게만 개인 전송
+                messagingTemplate.convertAndSendToUser(
+                        String.valueOf(targetParticipant.getUser().getId()),
+                        "/queue/soldier",
                         Map.of(
                                 "type", "SOLDIER_SHIELD",
                                 "message", "마피아(들)의 공격을 막았습니다."

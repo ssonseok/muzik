@@ -53,16 +53,6 @@ public class MafiaPlayController {
         return ResponseEntity.ok("찬반 투표가 정상적으로 접수되었습니다.");
     }
 
-    // (나머지 calculate 메서드는 방 ID만 받으므로 수정 불필요)
-    @PostMapping("/night/calculate/{roomId}")
-    public ResponseEntity<String> calculateNightResult(@PathVariable Long roomId) {
-        mafiaPlayService.calculateNightResult(roomId);
-        return ResponseEntity.ok("밤 결과 정산이 완료되었습니다.");
-    }
-
-    @PostMapping("/day/calculate/{roomId}")
-    public ResponseEntity<String> calculateDayResult(@PathVariable Long roomId) {
-        mafiaPlayService.calculateDayResult(roomId);
-        return ResponseEntity.ok("낮 결과 정산이 완료되었습니다.");
-    }
+    // 밤/낮 결과 정산은 MafiaPhaseServiceImpl 의 서버 타이머만 호출한다.
+    // (기존 /night/calculate, /day/calculate API는 로그인한 누구나 게임 도중 강제 정산이 가능해 삭제)
 }

@@ -88,13 +88,7 @@ async function fetchRooms() {
 
 
         if (response.status === 401) {
-            alert('로그인이 만료되었습니다.');
-
-            localStorage.removeItem('accessToken');
-
-            window.location.href = 'index.html';
-
-            return;
+            return; // 알림·이동은 config.js 에서 공통 처리
         }
 
 
@@ -133,7 +127,7 @@ async function fetchLobbyFriendList() {
 
     try {
         const response = await fetch(
-            `${SERVER_URL}/api/friends?userId=${userId}`,
+            `${SERVER_URL}/api/friends`,
             {
                 method: 'GET',
                 headers: getAuthHeaders()
@@ -312,14 +306,7 @@ async function joinRoom(roomId) {
 
 
         if (response.status === 401) {
-
-            alert('로그인이 만료되었습니다.');
-
-            localStorage.removeItem('accessToken');
-
-            window.location.href = 'index.html';
-
-            return;
+            return; // 알림·이동은 config.js 에서 공통 처리
         }
 
 
@@ -394,14 +381,7 @@ async function createRoom(event) {
 
 
         if (response.status === 401) {
-
-            alert('로그인이 만료되었습니다.');
-
-            localStorage.removeItem('accessToken');
-
-            window.location.href = 'index.html';
-
-            return;
+            return; // 알림·이동은 config.js 에서 공통 처리
         }
 
 
@@ -492,12 +472,9 @@ function closeCreateModal() {
 // 로그아웃,게임메뉴로
 // ================================
 
-function logout() {
+async function logout() {
 
-    localStorage.removeItem('accessToken');
-    localStorage.removeItem('refreshToken');
-    localStorage.removeItem('userId');
-    localStorage.removeItem('nickname');
+    await logoutUser();
 
     window.location.href = 'index.html';
 }

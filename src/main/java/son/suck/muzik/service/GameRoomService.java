@@ -8,7 +8,7 @@ import java.util.List;
 
 public interface GameRoomService {
     // 방 만들기
-    GameRoomResponse createRoom(CreateRoomRequest request);
+    GameRoomResponse createRoom(CreateRoomRequest request, Long hostUserId);
     // 대기실 waiting 방 목록 조회
     List<GameRoomResponse> getWaitingRooms();
     // 방입장

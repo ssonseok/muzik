@@ -1,21 +1,24 @@
 package son.suck.muzik.config;
 
+import io.jsonwebtoken.Claims;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
-import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
-import org.springframework.util.StringUtils;
 import org.springframework.web.filter.OncePerRequestFilter;
 
 import java.io.IOException;
 import java.util.Collections;
+import java.util.Optional;
 
 @RequiredArgsConstructor
 public class JwtAuthenticationFilter extends OncePerRequestFilter {
+
+    /** 슬라이딩 만료로 재발급된 토큰을 담는 응답 헤더 (프론트 config.js 가 읽어서 교체) */
+    public static final String NEW_TOKEN_HEADER = "X-New-Token";
 
     private final JwtTokenProvider jwtTokenProvider;
 
@@ -24,31 +27,26 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
                                     HttpServletResponse response,
                                     FilterChain filterChain) throws ServletException, IOException {
 
-        String token = resolveToken(request);
+        String token = JwtTokenProvider.stripBearer(request.getHeader("Authorization"));
 
-        if (StringUtils.hasText(token) && jwtTokenProvider.validateToken(token)) {
-            // 1. 토큰에서 loginId와 userId를 각각 추출
-            String loginId = jwtTokenProvider.getLoginId(token);
-            Long userId = jwtTokenProvider.getUserId(token);
+        // 토큰을 한 번만 파싱하여 검증 + 사용자 정보 추출
+        Optional<Claims> claims = jwtTokenProvider.parseClaims(token);
 
-            // 2. UserPrincipal 상자에 담기
+        claims.ifPresent(c -> {
+            Long userId = c.get("userId", Long.class);
+            String loginId = c.getSubject();
+
             UserPrincipal principal = new UserPrincipal(userId, loginId);
+            SecurityContextHolder.getContext().setAuthentication(
+                    new UsernamePasswordAuthenticationToken(principal, null, Collections.emptyList())
+            );
 
-            // 3. 문자열 대신 'UserPrincipal' 객체를 Authentication에 통째로 태우기
-            Authentication authentication =
-                    new UsernamePasswordAuthenticationToken(principal, null, Collections.emptyList());
-
-            SecurityContextHolder.getContext().setAuthentication(authentication);
-        }
+            // 사이트를 사용 중인 동안에는 만료가 계속 연장되도록 새 토큰 발급
+            if (jwtTokenProvider.shouldRenew(c)) {
+                response.setHeader(NEW_TOKEN_HEADER, jwtTokenProvider.createToken(userId, loginId));
+            }
+        });
 
         filterChain.doFilter(request, response);
-    }
-
-    private String resolveToken(HttpServletRequest request) {
-        String bearerToken = request.getHeader("Authorization");
-        if (StringUtils.hasText(bearerToken) && bearerToken.startsWith("Bearer ")) {
-            return bearerToken.substring(7);
-        }
-        return null;
     }
 }

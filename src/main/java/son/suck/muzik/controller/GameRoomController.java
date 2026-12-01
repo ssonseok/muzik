@@ -3,6 +3,7 @@ package son.suck.muzik.controller;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.messaging.simp.SimpMessageSendingOperations;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 import son.suck.muzik.dto.CreateRoomRequest;
 import son.suck.muzik.dto.GameRoomDetailResponse;
@@ -24,9 +25,11 @@ public class GameRoomController {
      * POST http://localhost:8080/api/rooms
      */
     @PostMapping
-    public ResponseEntity<GameRoomResponse> createRoom(@RequestBody CreateRoomRequest request) {
-        // DB에 방을 저장하고 방장 입장 처리
-        GameRoomResponse response = gameRoomService.createRoom(request);
+    public ResponseEntity<GameRoomResponse> createRoom(
+            @RequestBody CreateRoomRequest request,
+            @AuthenticationPrincipal(expression = "userId") Long userId) {
+        // DB에 방을 저장하고 방장 입장 처리 (방장 = 토큰의 사용자)
+        GameRoomResponse response = gameRoomService.createRoom(request, userId);
         List<GameRoomResponse> updatedRooms = gameRoomService.getWaitingRooms();
         messagingTemplate.convertAndSend("/topic/lobby", updatedRooms);
 
@@ -50,7 +53,7 @@ public class GameRoomController {
     @PostMapping("/{roomId}/enter")
     public ResponseEntity<String> enterRoom(
             @PathVariable("roomId") Long roomId,
-            @RequestParam("userId") Long userId) {
+            @AuthenticationPrincipal(expression = "userId") Long userId) {
         gameRoomService.enterRoom(roomId, userId);
         List<GameRoomResponse> updatedRooms = gameRoomService.getWaitingRooms();
         messagingTemplate.convertAndSend("/topic/lobby", updatedRooms);
@@ -70,14 +73,12 @@ public class GameRoomController {
 
     /**
      * 5. 게임방 퇴장 API
-     * POST http://localhost:8080/api/rooms/{roomId}/leave?userId=2
+     * POST http://localhost:8080/api/rooms/{roomId}/leave
      */
     @PostMapping("/{roomId}/leave")
     public ResponseEntity<String> leaveRoom(
             @PathVariable("roomId") Long roomId,
-            @RequestParam("userId") Long userId) {
-
-        System.out.println("퇴장 API 호출됨 roomId: " + roomId + ", userId: " + userId);
+            @AuthenticationPrincipal(expression = "userId") Long userId) {
 
         gameRoomService.leaveRoom(roomId, userId);
 
