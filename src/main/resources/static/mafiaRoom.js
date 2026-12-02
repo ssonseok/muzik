@@ -11,16 +11,11 @@ const MAFIA_API = `${API_BASE}/mafia`;
 const params = new URLSearchParams(window.location.search);
 const roomId = params.get('roomId');
 
-const accessToken = localStorage.getItem('accessToken');
-
 if (!roomId) {
     alert('방 정보가 없습니다.');
     window.location.href = 'mafiaGame.html';
-}
-
-if (!accessToken) {
-    alert('로그인이 필요합니다.');
-    window.location.href = LOGIN_PAGE_URL;
+} else {
+    requireLogin();
 }
 
 // ================================
@@ -106,9 +101,7 @@ async function loadMyInfo() {
             `${ROOMS_API}/${roomId}/my-info`,
             {
                 method: 'GET',
-                headers: {
-                    'Authorization': `Bearer ${accessToken}`
-                }
+                headers: authHeaders()
             }
         );
 
@@ -140,9 +133,7 @@ async function loadParticipants() {
             `${ROOMS_API}/${roomId}/participants`,
             {
                 method: 'GET',
-                headers: {
-                    'Authorization': `Bearer ${accessToken}`
-                }
+                headers: authHeaders()
             }
         );
 
@@ -319,10 +310,7 @@ async function sendNominationVote() {
             `${MAFIA_API}/vote/nomination`,
             {
                 method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json',
-                    'Authorization': `Bearer ${accessToken}`
-                },
+                headers: authHeaders(true),
                 body: JSON.stringify({
                     roomId: Number(roomId),
                     targetId: selectedTargetId
@@ -366,10 +354,7 @@ async function sendDefenseVote(isAgree) {
             `${MAFIA_API}/vote/defense`,
             {
                 method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json',
-                    'Authorization': `Bearer ${accessToken}`
-                },
+                headers: authHeaders(true),
                 body: JSON.stringify({
                     roomId: Number(roomId),
                     agree: isAgree
@@ -665,9 +650,7 @@ async function loadParticipantsForNight() {
             `${ROOMS_API}/${roomId}/participants`,
             {
                 method: 'GET',
-                headers: {
-                    'Authorization': `Bearer ${accessToken}`
-                }
+                headers: authHeaders()
             }
         );
 
@@ -738,9 +721,7 @@ function connectWebSocket() {
     stompClient = Stomp.over(socket);
 
     stompClient.connect(
-        {
-            Authorization: `Bearer ${accessToken}`
-        },
+        stompHeaders(),
         function (frame) {
 
             gameMessage.textContent =
@@ -1111,10 +1092,7 @@ async function loadVoteTargets() {
             `${ROOMS_API}/${roomId}/participants`,
             {
                 method: 'GET',
-                headers: {
-                    'Authorization':
-                        `Bearer ${accessToken}`
-                }
+                headers: authHeaders()
             }
         );
 
@@ -1331,9 +1309,7 @@ async function startGame() {
             `${ROOMS_API}/${roomId}/start`,
             {
                 method: 'POST',
-                headers: {
-                    'Authorization': `Bearer ${accessToken}`
-                }
+                headers: authHeaders()
             }
         );
 
@@ -1366,10 +1342,7 @@ async function restartGame() {
             `${ROOMS_API}/${roomId}/restart`,
             {
                 method: 'POST',
-                headers: {
-                    'Authorization': `Bearer ${accessToken}`,
-                    'Content-Type': 'application/json'
-                }
+                headers: authHeaders(true)
             }
         );
 
@@ -1433,10 +1406,7 @@ async function sendNightAction() {
             `${MAFIA_API}/night/action`,
             {
                 method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json',
-                    'Authorization': `Bearer ${accessToken}`
-                },
+                headers: authHeaders(true),
                 body: JSON.stringify({
                     roomId: Number(roomId),
                     targetId: selectedTargetId,
@@ -1491,9 +1461,7 @@ async function leaveRoom() {
             `${ROOMS_API}/${roomId}/leave`,
             {
                 method: 'DELETE',
-                headers: {
-                    'Authorization': `Bearer ${accessToken}`
-                }
+                headers: authHeaders()
             }
         );
 

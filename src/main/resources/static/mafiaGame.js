@@ -14,41 +14,7 @@ const logoutBtn = document.getElementById('logoutBtn');
 const gameMenuBtn = document.getElementById('gameMenuBtn');
 
 
-// ================================
-// JWT
-// ================================
-
-function getAccessToken() {
-    const token = localStorage.getItem('accessToken');
-
-    if (!token) {
-        alert('로그인이 필요합니다.');
-        window.location.href = LOGIN_PAGE_URL;
-        return null;
-    }
-
-    return token;
-}
-
-
-function getAuthHeaders(includeContentType = false) {
-
-    const token = getAccessToken();
-
-    if (!token) {
-        return null;
-    }
-
-    const headers = {
-        'Authorization': `Bearer ${token}`
-    };
-
-    if (includeContentType) {
-        headers['Content-Type'] = 'application/json';
-    }
-
-    return headers;
-}
+// 로그인 확인·인증 헤더·로그아웃은 js/common/api.js
 
 
 // ================================
@@ -73,11 +39,11 @@ function loadMyInfo() {
 
 async function fetchRooms() {
 
-    const headers = getAuthHeaders();
-
-    if (!headers) {
+    if (!requireLogin()) {
         return;
     }
+
+    const headers = authHeaders();
 
     try {
 
@@ -114,116 +80,35 @@ async function fetchRooms() {
         `;
     }
 }
-async function fetchLobbyFriendList() {
-    if (!friendList) {
-        return;
-    }
+// 친구 패널: 조회·갱신은 js/common/friendPanel.js, 여기서는 이 페이지의 모양(색·클래스)만 정한다
+const MAFIA_FRIEND_STYLE = {
+    ONLINE:  {color: '#6fa36f', nameClass: 'online'},
+    IN_ROOM: {color: '#b08a4a', nameClass: 'online'},
+    PLAYING: {color: '#8f3b3b', nameClass: 'playing'},
+    OFFLINE: {color: '#777',    nameClass: 'offline'}
+};
 
-    const userId = localStorage.getItem('userId');
+function renderMafiaFriend(friend, statusText) {
+    const style = MAFIA_FRIEND_STYLE[friend.status] || MAFIA_FRIEND_STYLE.OFFLINE;
 
-    if (!userId) {
-        return;
-    }
-
-    try {
-        const response = await fetch(
-            `${SERVER_URL}/api/friends`,
-            {
-                method: 'GET',
-                headers: getAuthHeaders()
-            }
-        );
-
-        if (!response.ok) {
-            throw new Error('친구 목록 조회 실패');
-        }
-
-        const friends = await response.json();
-
-        renderLobbyFriends(friends);
-
-    } catch (error) {
-        console.error('친구 목록 불러오기 실패:', error);
-
-        friendList.innerHTML = `
-            <div class="friend-loading">
-                친구 목록을 불러오지 못했습니다.
-            </div>
-        `;
-    }
+    const item = document.createElement('div');
+    item.className = 'friend-item';
+    item.innerHTML = `
+        <div class="friend-name-area">
+            <span class="friend-status" style="background-color: ${style.color};"></span>
+            <span class="friend-name ${style.nameClass}">${escapeHtml(friend.friendNickname)}</span>
+        </div>
+        <span class="friend-status-text" style="color: ${style.color};">${statusText}</span>
+    `;
+    return item;
 }
-function renderLobbyFriends(friends) {
-    if (!friendList) {
-        return;
-    }
 
-    friendList.innerHTML = '';
-
-    if (!friends || friends.length === 0) {
-        friendList.innerHTML = `
-            <div class="friend-loading">
-                등록된 친구가 없습니다.<br>
-                [관리]에서 친구를 추가해보세요.
-            </div>
-        `;
-        return;
-    }
-
-    friends.forEach(friend => {
-        const item = document.createElement('div');
-        item.className = 'friend-item';
-
-        let statusColor = '#777';
-        let statusText = '오프라인';
-        let nameClass = 'offline';
-
-        switch (friend.status) {
-            case 'ONLINE':
-                statusColor = '#6fa36f';
-                statusText = '온라인';
-                nameClass = 'online';
-                break;
-
-            case 'IN_ROOM':
-                statusColor = '#b08a4a';
-                statusText = '방 입장';
-                nameClass = 'online';
-                break;
-
-            case 'PLAYING':
-                statusColor = '#8f3b3b';
-                statusText = '게임 중';
-                nameClass = 'playing';
-                break;
-
-            case 'OFFLINE':
-            default:
-                statusColor = '#777';
-                statusText = '오프라인';
-                nameClass = 'offline';
-                break;
-        }
-
-        item.innerHTML = `
-            <div class="friend-name-area">
-                <span
-                    class="friend-status"
-                    style="background-color: ${statusColor};">
-                </span>
-
-                <span class="friend-name ${nameClass}">
-                    ${escapeHtml(friend.friendNickname)}
-                </span>
-            </div>
-
-            <span
-                class="friend-status-text"
-                style="color: ${statusColor};">
-                ${statusText}
-            </span>
-        `;
-
-        friendList.appendChild(item);
+function startMafiaFriendPanel() {
+    startFriendPanel({
+        container: friendList,
+        renderFriend: renderMafiaFriend,
+        emptyHtml: '<div class="friend-loading">등록된 친구가 없습니다.<br>[관리]에서 친구를 추가해보세요.</div>',
+        errorHtml: '<div class="friend-loading">친구 목록을 불러오지 못했습니다.</div>'
     });
 }
 
@@ -287,11 +172,11 @@ function renderRoomList(rooms) {
 
 async function joinRoom(roomId) {
 
-    const headers = getAuthHeaders();
-
-    if (!headers) {
+    if (!requireLogin()) {
         return;
     }
+
+    const headers = authHeaders();
 
 
     try {
@@ -356,11 +241,11 @@ async function createRoom(event) {
     }
 
 
-    const headers = getAuthHeaders(true);
-
-    if (!headers) {
+    if (!requireLogin()) {
         return;
     }
+
+    const headers = authHeaders(true);
 
 
     // hostUserId는 보내지 않는다.
@@ -459,12 +344,6 @@ function closeCreateModal() {
 // 로그아웃,게임메뉴로
 // ================================
 
-async function logout() {
-
-    await logoutUser();
-
-    window.location.href = 'index.html';
-}
 function goToGameMenu() {
     window.location.href = 'index.html';
 }
@@ -487,5 +366,4 @@ gameMenuBtn.addEventListener('click', goToGameMenu);
 
 loadMyInfo();
 fetchRooms();
-fetchLobbyFriendList();
-setInterval(fetchLobbyFriendList, 3000);
+startMafiaFriendPanel();

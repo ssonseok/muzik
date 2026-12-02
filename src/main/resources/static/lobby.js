@@ -3,38 +3,18 @@ window.HAS_OWN_SOCKET = true;
 
 const ROOMS_API = `${API_BASE}/rooms`;
 
-const token = localStorage.getItem('accessToken');
-const userId = localStorage.getItem('userId');
-const nickname = localStorage.getItem('nickname');
-
-if (!token || !userId) {
-    alert("로그인이 필요합니다.");
-    window.location.href = LOGIN_PAGE_URL;
-} else {
+// 로그인 확인·인증 헤더·로그아웃은 js/common/api.js
+if (requireLogin()) {
     const myInfoElem = document.getElementById('myInfo');
-    if (myInfoElem) myInfoElem.innerText = nickname;
-}
-
-function getAuthHeaders(contentType = 'application/json') {
-    const headers = {
-        'Authorization': `Bearer ${localStorage.getItem('accessToken')}`
-    };
-    if (contentType) {
-        headers['Content-Type'] = contentType;
-    }
-    return headers;
+    if (myInfoElem) myInfoElem.innerText = localStorage.getItem('nickname');
 }
 
 let stompClient = null;
-let friendListInterval = null;
 
 window.onload = function() {
     fetchRooms();
     connectLobbySocket();
-    fetchLobbyFriendList();
-
-    if (friendListInterval) clearInterval(friendListInterval);
-        friendListInterval = setInterval(fetchLobbyFriendList, 3000);
+    startLobbyFriendPanel();
 };
 
 // 방 목록 불러오기 (GET)
@@ -42,7 +22,7 @@ async function fetchRooms() {
     try {
         const response = await fetch(ROOMS_API, {
             method: 'GET',
-            headers: getAuthHeaders(null)
+            headers: authHeaders()
         });
 
         // 401(인증 만료)은 config.js 에서 공통 처리
@@ -103,7 +83,7 @@ if (createRoomForm) {
         try {
             const response = await fetch(ROOMS_API, {
                 method: 'POST',
-                headers: getAuthHeaders('application/json'),
+                headers: authHeaders(true),
                 body: JSON.stringify(createData)
             });
 
@@ -127,7 +107,7 @@ async function enterRoom(roomId) {
     try {
         const response = await fetch(`${ROOMS_API}/${roomId}/enter`, {
             method: 'POST',
-            headers: getAuthHeaders(null)
+            headers: authHeaders()
         });
 
         if (response.ok) {
@@ -142,86 +122,37 @@ async function enterRoom(roomId) {
     }
 }
 
-// 친구 목록 및 접속 상태 조회
-async function fetchLobbyFriendList() {
-    const friendListContainer = document.getElementById('friendList');
-    if (!friendListContainer) return;
+// 친구 패널: 조회·갱신은 js/common/friendPanel.js, 여기서는 이 페이지의 모양(색)만 정한다
+const LOBBY_FRIEND_COLORS = {
+    ONLINE:  {dot: '#2ecc71', name: 'color: #FFF; font-weight: 600;'},
+    IN_ROOM: {dot: '#f39c12', name: 'color: #FFF; font-weight: 600;'},
+    PLAYING: {dot: '#e74c3c', name: 'color: #FF007F; font-weight: 600;'},
+    OFFLINE: {dot: '#777',    name: 'color: #777;'}
+};
 
-    try {
-        const response = await fetch(`${SERVER_URL}/api/friends`, {
-            method: 'GET',
-            headers: getAuthHeaders(null)
-        });
-        if (!response.ok) throw new Error('친구 목록 조회 실패');
+function renderLobbyFriend(friend, statusText) {
+    const colors = LOBBY_FRIEND_COLORS[friend.status] || LOBBY_FRIEND_COLORS.OFFLINE;
 
-        const friends = await response.json();
-        renderLobbyFriends(friends);
-    } catch (error) {
-        console.error("로비 친구 목록 불러오기 실패:", error);
-        friendListContainer.innerHTML = '<div style="color: #FF007F; font-size: 12px; text-align: center; padding: 15px 0;">목록을 불러오지 못했습니다.</div>';
-    }
+    const item = document.createElement('div');
+    item.className = 'friend-item';
+    item.style.cssText = 'display: flex; align-items: center; justify-content: space-between; padding: 10px 12px; border-bottom: 1px solid rgba(255, 255, 255, 0.05);';
+    item.innerHTML = `
+        <div style="display: flex; align-items: center; gap: 10px;">
+            <span style="width: 8px; height: 8px; border-radius: 50%; background-color: ${colors.dot}; display: inline-block;"></span>
+            <span style="${colors.name}">${escapeHtml(friend.friendNickname)}</span>
+        </div>
+        <span style="font-size: 11px; color: ${colors.dot}; font-weight: 500;">${statusText}</span>
+    `;
+    return item;
 }
 
-// 친구 상태 목록 화면
-function renderLobbyFriends(friends) {
-    const friendListContainer = document.getElementById('friendList');
-    if (!friendListContainer) return;
-    friendListContainer.innerHTML = '';
-
-    if (!friends || friends.length === 0) {
-        friendListContainer.innerHTML = '<div style="color: #888; font-size: 13px; text-align: center; padding: 20px 0;">등록된 친구가 없습니다.<br>상단 [관리]에서 친구를 추가해보세요!</div>';
-        return;
-    }
-
-    friends.forEach(friend => {
-        const item = document.createElement('div');
-        item.className = 'friend-item';
-        item.style.cssText = 'display: flex; align-items: center; justify-content: space-between; padding: 10px 12px; border-bottom: 1px solid rgba(255, 255, 255, 0.05);';
-
-        let statusColor = '#777';
-        let statusText = '오프라인';
-        let nameColor = 'color: #777;';
-
-        switch (friend.status) {
-            case 'ONLINE':
-                statusColor = '#2ecc71';
-                statusText = '온라인';
-                nameColor = 'color: #FFF; font-weight: 600;';
-                break;
-            case 'IN_ROOM':
-                statusColor = '#f39c12';
-                statusText = '방 입장';
-                nameColor = 'color: #FFF; font-weight: 600;';
-                break;
-            case 'PLAYING':
-                statusColor = '#e74c3c';
-                statusText = '게임 중';
-                nameColor = 'color: #FF007F; font-weight: 600;';
-                break;
-            case 'OFFLINE':
-            default:
-                statusColor = '#777';
-                statusText = '오프라인';
-                nameColor = 'color: #777;';
-                break;
-        }
-
-        item.innerHTML = `
-            <div style="display: flex; align-items: center; gap: 10px;">
-                <span style="width: 8px; height: 8px; border-radius: 50%; background-color: ${statusColor}; display: inline-block;"></span>
-                <span style="${nameColor}">${escapeHtml(friend.friendNickname)}</span>
-            </div>
-            <span style="font-size: 11px; color: ${statusColor}; font-weight: 500;">${statusText}</span>
-        `;
-
-        friendListContainer.appendChild(item);
+function startLobbyFriendPanel() {
+    startFriendPanel({
+        container: document.getElementById('friendList'),
+        renderFriend: renderLobbyFriend,
+        emptyHtml: '<div style="color: #888; font-size: 13px; text-align: center; padding: 20px 0;">등록된 친구가 없습니다.<br>상단 [관리]에서 친구를 추가해보세요!</div>',
+        errorHtml: '<div style="color: #FF007F; font-size: 12px; text-align: center; padding: 15px 0;">목록을 불러오지 못했습니다.</div>'
     });
-}
-
-// 로그아웃
-async function logout() {
-    await logoutUser();
-    window.location.href = 'index.html';
 }
 
 // 로비 웹소켓 연결
@@ -230,7 +161,7 @@ function connectLobbySocket() {
     stompClient = Stomp.over(socket);
     stompClient.debug = null;
 
-    stompClient.connect({ 'Authorization': `Bearer ${localStorage.getItem('accessToken')}` }, function (frame) {
+    stompClient.connect(stompHeaders(), function (frame) {
         stompClient.subscribe('/topic/lobby', function (message) {
             const updatedRooms = JSON.parse(message.body);
             renderRoomList(updatedRooms);
