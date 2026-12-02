@@ -23,7 +23,9 @@ import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.stream.Collectors;
 
 @Slf4j
 @Service
@@ -46,11 +48,6 @@ public class MafiaPlayServiceImpl implements MafiaPlayService {
 
     @Override
     public void processNightAction(Long userId, MafiaNightActionRequestDto request) {
-        System.out.println("🔥🔥 processNightAction 호출됨");
-        System.out.println("userId = " + userId);
-        System.out.println("roomId = " + request.getRoomId());
-        System.out.println("targetId = " + request.getTargetId());
-        System.out.println("actionType = " + request.getActionType());
 
         validateNightAction(userId, request);
         saveNightActionToStore(userId, request);
@@ -108,17 +105,11 @@ public class MafiaPlayServiceImpl implements MafiaPlayService {
 
     private void saveNightActionToStore(Long userId, MafiaNightActionRequestDto request) {
         Long roomId = request.getRoomId();
-        System.out.println("🔥 밤 행동 저장 시도");
-        System.out.println("🔥 userId = " + userId);
-        System.out.println("🔥 roomId = " + roomId);
-        System.out.println("🔥 actionType = " + request.getActionType());
-        System.out.println("🔥 targetId = " + request.getTargetId());
 
         nightActionStore.putIfAbsent(roomId, new ConcurrentHashMap<>());
         ConcurrentHashMap<Long, MafiaNightActionRequestDto> roomActions = nightActionStore.get(roomId);
 
         roomActions.put(userId, request);
-        System.out.println("🔥 저장 후 roomActions = " + roomActions);
     }
 
     @Override
@@ -132,6 +123,10 @@ public class MafiaPlayServiceImpl implements MafiaPlayService {
             nightActionStore.remove(roomId);
             return false;
         }
+
+        // 밤 도중 탈주한 사람이 남긴 행동(마피아 지목, 경찰 조사 등)은 무효
+        Set<Long> aliveUsers = aliveUserIds(roomId);
+        roomActions.keySet().removeIf(actorUserId -> !aliveUsers.contains(actorUserId));
 
         Long mafiaTargetId =
                 determineMafiaTarget(roomActions);
@@ -282,15 +277,6 @@ public class MafiaPlayServiceImpl implements MafiaPlayService {
     }
 
     private Long applyFinalSurvivalResult(Long roomId, Long mafiaTargetId, Long doctorTargetId) {
-        System.out.println(
-                "🔥 applyFinalSurvivalResult 호출: mafiaTargetId="
-                        + mafiaTargetId
-                        + ", doctorTargetId="
-                        + doctorTargetId
-        );
-        System.out.println("🔥 최종 밤 결과");
-        System.out.println("mafiaTargetId = " + mafiaTargetId);
-        System.out.println("doctorTargetId = " + doctorTargetId);
         if (mafiaTargetId == null) {
             return null;
         }
@@ -299,17 +285,15 @@ public class MafiaPlayServiceImpl implements MafiaPlayService {
             return null;
         }
 
+        // 지목된 사람이 밤 도중 나갔거나(탈주=사망) 이미 사망했으면 아무도 죽지 않음
+        // (기존: 이탈 시 행이 삭제되어 여기서 예외 -> 단계 타이머가 낮을 예약하지 못해 게임이 멈춤)
         GameParticipant targetParticipant =
-                gameParticipantRepository.findById(mafiaTargetId)
-                        .orElseThrow(() ->
-                                new IllegalArgumentException(
-                                        "마피아 타겟 참여자 정보를 찾을 수 없습니다."
-                                ));
+                gameParticipantRepository.findById(mafiaTargetId).orElse(null);
 
-        if (!targetParticipant.getGameRoom().getId().equals(roomId)) {
-            throw new IllegalArgumentException(
-                    "해당 방의 참가자가 아닙니다."
-            );
+        if (targetParticipant == null
+                || !targetParticipant.getGameRoom().getId().equals(roomId)
+                || !targetParticipant.isAlive()) {
+            return null;
         }
 
         if (targetParticipant.getMafiaRole() == Mafia_Role.SOLDIER) {
@@ -479,11 +463,17 @@ public class MafiaPlayServiceImpl implements MafiaPlayService {
 
         gameRoomRepository.save(room);
 
-        // 친구 목록 표시: 게임 중 -> 방 입장
+        // 친구 목록 표시: 게임 중 -> 방 입장 (탈주자는 이미 방을 떠났으므로 제외)
         userActivityService.backToRoom(
-                participants.stream().map(p -> p.getUser().getId()).toList(),
+                participants.stream()
+                        .filter(p -> !p.isLeftGame())
+                        .map(p -> p.getUser().getId())
+                        .toList(),
                 roomId
         );
+
+        // 게임이 끝났으니 탈주자 행 정리 (결과 화면에는 아래 results 로 함께 표시)
+        room.getParticipants().removeIf(GameParticipant::isLeftGame);
 
 
         // ============================
@@ -516,6 +506,8 @@ public class MafiaPlayServiceImpl implements MafiaPlayService {
                                     "alive",
                                     participant.isAlive()
                             );
+
+                            result.put("left", participant.isLeftGame());
 
                             result.put(
                                     "score",
@@ -592,6 +584,18 @@ public class MafiaPlayServiceImpl implements MafiaPlayService {
     private boolean processNominationResult(Long roomId) {
         ConcurrentHashMap<Long, Long> roomVotes = nominationVotes.remove(roomId);
 
+        // 투표 이후 탈주한 투표자의 표, 탈주한 사람을 지목한 표는 무효
+        if (roomVotes != null) {
+            List<GameParticipant> participants = gameParticipantRepository.findByGameRoomIdWithUser(roomId);
+            Set<Long> aliveUsers = aliveUserIds(participants);
+            Set<Long> aliveParticipants = participants.stream()
+                    .filter(GameParticipant::isAlive)
+                    .map(GameParticipant::getId)
+                    .collect(Collectors.toSet());
+            roomVotes.entrySet().removeIf(vote ->
+                    !aliveUsers.contains(vote.getKey()) || !aliveParticipants.contains(vote.getValue()));
+        }
+
         if (roomVotes == null || roomVotes.isEmpty()) {
             log.info("방 [{}] 접수된 투표 없음.", roomId);
             return false;
@@ -633,16 +637,14 @@ public class MafiaPlayServiceImpl implements MafiaPlayService {
             return false;
         }
 
-        executionTargets.put(roomId, electedTargetId);
-        final Long targetId = electedTargetId;
-
-
         GameParticipant target =
-                gameParticipantRepository.findByIdWithUser(targetId)
-                        .orElseThrow(() ->
-                                new IllegalArgumentException(
-                                        "처형 후보자를 찾을 수 없습니다: " + targetId
-                                ));
+                gameParticipantRepository.findByIdWithUser(electedTargetId).orElse(null);
+
+        if (target == null || !target.isAlive()) {
+            return false;
+        }
+
+        executionTargets.put(roomId, electedTargetId);
 
         String nickname =
                 target.getUser().getNickname();
@@ -675,7 +677,8 @@ public class MafiaPlayServiceImpl implements MafiaPlayService {
                 gameParticipantRepository.findByIdWithUser(targetParticipantId)
                         .orElse(null);
 
-        if (target == null) {
+        // 최후 변론 도중 처형 후보가 나갔으면(탈주=사망) 찬반 결과 없이 넘어감
+        if (target == null || !target.isAlive()) {
             return false;
         }
 
@@ -742,6 +745,32 @@ public class MafiaPlayServiceImpl implements MafiaPlayService {
         }
 
         return checkGameEndCondition(roomId);
+    }
+
+    /**
+     * 진행 중인 게임에서 누가 나갔을 때(탈주) 즉시 승패 판정.
+     * 기존: 판정은 밤·투표 정산 때만 해서, 시민 2명이 나가 마피아 1 : 경찰 1 이 돼도 단계가 끝날 때까지 게임이 계속됐다.
+     * 승리 조건(마피아 0명 / 마피아 >= 시민팀)은 그대로 두고 판정 시점만 추가한다.
+     */
+    @Override
+    @Transactional
+    public boolean handleParticipantLeft(Long roomId) {
+        GameRoom room = gameRoomRepository.findById(roomId).orElse(null);
+        if (room == null || room.getRoomStatus() != RoomStatus.PLAYING) {
+            return false;
+        }
+        return checkGameEndCondition(roomId);
+    }
+
+    private Set<Long> aliveUserIds(Long roomId) {
+        return aliveUserIds(gameParticipantRepository.findByGameRoomIdWithUser(roomId));
+    }
+
+    private static Set<Long> aliveUserIds(List<GameParticipant> participants) {
+        return participants.stream()
+                .filter(GameParticipant::isAlive)
+                .map(p -> p.getUser().getId())
+                .collect(Collectors.toSet());
     }
 
     private GameRoom findRoom(Long roomId) {

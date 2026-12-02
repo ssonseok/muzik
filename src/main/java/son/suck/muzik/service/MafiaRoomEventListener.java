@@ -6,6 +6,8 @@ import org.springframework.messaging.simp.SimpMessageSendingOperations;
 import org.springframework.stereotype.Component;
 import son.suck.muzik.domain.RoomType;
 
+import java.util.Map;
+
 /**
  * 마피아 방 변경 처리
  *
@@ -46,5 +48,21 @@ public class MafiaRoomEventListener {
         messagingTemplate.convertAndSend(
                 "/sub/room/" + roomId + "/participants",
                 mafiaRoomService.getParticipants(roomId));
+
+        if (event.leftDuringGame()) {
+            // 채팅창 안내 (게임 종료 안내보다 먼저 보이도록 승패 판정 전에 전송)
+            messagingTemplate.convertAndSend(
+                    "/sub/room/" + roomId + "/game",
+                    Map.of("type", "PLAYER_LEFT",
+                            "message", "💀 " + event.nickname() + "님이 탈주하여 사망하였습니다."));
+        }
+
+        // 게임 도중 이탈(탈주) -> 그 자리에서 승패 판정. 끝났으면 커밋 후 단계 타이머·메모리 정리
+        if (event.leftDuringGame() && mafiaPlayService.handleParticipantLeft(roomId)) {
+            AfterCommit.run(() -> {
+                mafiaPhaseService.stopTimer(roomId);
+                mafiaPlayService.resetGameData(roomId);
+            });
+        }
     }
 }

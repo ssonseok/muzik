@@ -232,6 +232,7 @@ class RoomLifecycleTest {
         nextRequest();
         mafia.leaveRoom(roomId, b);
         nextRequest();
+        verify(messagingTemplate, never()).convertAndSend(eq("/sub/room/" + roomId + "/game"), any(Object.class)); // 대기실 퇴장은 탈주 안내 없음
 
         assertParticipants(roomId, "a");
         assertHost(roomId, "a");

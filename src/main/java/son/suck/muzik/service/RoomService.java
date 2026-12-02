@@ -101,26 +101,65 @@ public class RoomService {
         GameRoom room = findRoom(roomId);
 
         GameParticipant target = room.getParticipants().stream()
+                .filter(p -> !p.isLeftGame())
                 .filter(p -> p.getUser().getId().equals(userId))
                 .findFirst()
                 .orElseThrow(() -> new IllegalArgumentException("해당 방의 참여자가 아닙니다. User ID: " + userId));
 
         String nickname = target.getUser().getNickname();
+
+        if (room.getRoomType().keepsSeatWhilePlaying() && room.getRoomStatus() == RoomStatus.PLAYING) {
+            return leaveDuringGame(room, target, userId, nickname);
+        }
+
         room.getParticipants().remove(target);
         gameParticipantRepository.delete(target);
         userActivityService.leaveRoom(userId);
 
         if (room.getParticipants().isEmpty()) {
             gameRoomRepository.delete(room);
-            publishLeft(room, true, userId, nickname);
+            publishLeft(room, true, userId, nickname, false);
             return true;
         }
 
         if (target.isHost()) {
             room.getParticipants().get(0).updateHost(true);
         }
-        publishLeft(room, false, userId, nickname);
+        publishLeft(room, false, userId, nickname, false);
         return false;
+    }
+
+    /**
+     * 진행 중인 게임(자리 유지 게임, 마피아)에서 나감 = 탈주.
+     *
+     * [기존 문제] 참가자 행을 즉시 삭제해서, 그 사람을 지목한 밤 행동·투표를 정산할 때 조회 실패 예외가 나고
+     *             단계 타이머가 다음 단계를 예약하지 못해 게임이 멈췄다.
+     * [변경] 행은 남기고 탈주(=사망) 표시만 한다. 게임 쪽 리스너가 즉시 승패를 판정하고,
+     *        게임이 끝나면 탈주자 행을 정리한다. 남은 사람이 없으면 방을 삭제한다.
+     */
+    private boolean leaveDuringGame(GameRoom room, GameParticipant target, Long userId, String nickname) {
+        boolean wasHost = target.isHost();
+        target.leaveDuringGame();
+        userActivityService.leaveRoom(userId);
+
+        List<GameParticipant> remaining = activeParticipants(room);
+        if (remaining.isEmpty()) {
+            gameRoomRepository.delete(room);
+            publishLeft(room, true, userId, nickname, true);
+            return true;
+        }
+
+        if (wasHost) {
+            remaining.get(0).updateHost(true);
+        }
+        publishLeft(room, false, userId, nickname, true);
+        return false;
+    }
+
+    private static List<GameParticipant> activeParticipants(GameRoom room) {
+        return room.getParticipants().stream()
+                .filter(p -> !p.isLeftGame())
+                .toList();
     }
 
     /** 자동 퇴장 판단용: 방 종류·상태와 현재 참가자 (방이 없으면 empty) */
@@ -130,7 +169,8 @@ public class RoomService {
                 .map(room -> new RoomSnapshot(
                         room.getRoomType(),
                         room.getRoomStatus(),
-                        room.getParticipants().stream()
+                        // 탈주한 사람은 이미 방을 떠난 것이므로 제외 (자동 퇴장 판단은 남아 있는 사람 기준)
+                        activeParticipants(room).stream()
                                 .map(p -> p.getUser().getId())
                                 .collect(Collectors.toUnmodifiableSet())));
     }
@@ -147,9 +187,9 @@ public class RoomService {
         eventPublisher.publishEvent(new RoomChangedEvent(room.getId(), room.getRoomType(), change, roomDeleted));
     }
 
-    private void publishLeft(GameRoom room, boolean roomDeleted, Long userId, String nickname) {
+    private void publishLeft(GameRoom room, boolean roomDeleted, Long userId, String nickname, boolean duringGame) {
         eventPublisher.publishEvent(new RoomChangedEvent(
-                room.getId(), room.getRoomType(), Change.LEFT, roomDeleted, userId, nickname));
+                room.getId(), room.getRoomType(), Change.LEFT, roomDeleted, userId, nickname, duringGame));
     }
 
     private boolean isParticipant(GameRoom room, Long userId) {

@@ -91,7 +91,9 @@ function renderParticipants(participants) {
             text += ' (방장)';
         }
 
-        if (!participant.alive) {
+        if (participant.left) {
+            text += ' (탈주)';
+        } else if (!participant.alive) {
             text += ' (사망)';
         }
 

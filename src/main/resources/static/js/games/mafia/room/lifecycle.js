@@ -38,9 +38,9 @@ function handleGameEnd(data) {
         data.results.forEach(player => {
 
             const aliveText =
-                player.alive
-                    ? '생존'
-                    : '사망';
+                player.left
+                    ? '탈주'
+                    : player.alive ? '생존' : '사망';
 
             resultMessage +=
                 `${player.nickname} → ` +
@@ -145,8 +145,11 @@ async function restartGame() {
 
 async function leaveRoom() {
 
-    const confirmLeave =
-        confirm('정말 방을 나가시겠습니까?');
+    // 게임 진행 중에 나가면 서버가 탈주(사망)로 처리하므로 미리 알린다
+    const inGame = !['WAITING', 'END', ''].includes(gamePhase.textContent.trim());
+    const confirmLeave = confirm(inGame
+        ? '게임 진행 중에 나가면 탈주(사망) 처리됩니다. 정말 나가시겠습니까?'
+        : '정말 방을 나가시겠습니까?');
 
     if (!confirmLeave) {
         return;

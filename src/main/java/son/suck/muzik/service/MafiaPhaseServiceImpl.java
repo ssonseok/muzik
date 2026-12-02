@@ -17,6 +17,7 @@ import son.suck.muzik.repository.GameRoomRepository;
 import java.time.Instant;
 import java.util.Map;
 import java.util.concurrent.*;
+import java.util.function.BooleanSupplier;
 
 @Slf4j
 @Service
@@ -61,7 +62,7 @@ public class MafiaPhaseServiceImpl implements MafiaPhaseService {
         changePhaseAndBroadcast(roomId, GamePhase.NIGHT);
 
         scheduleNextPhase(roomId, 30, () -> {
-            boolean gameEnded = mafiaPlayService.calculateNightResult(roomId);
+            boolean gameEnded = safely(roomId, "밤 결과 정산", () -> mafiaPlayService.calculateNightResult(roomId));
 
             if (gameEnded) {
                 stopTimer(roomId);
@@ -99,8 +100,7 @@ public class MafiaPhaseServiceImpl implements MafiaPhaseService {
 
         scheduleNextPhase(roomId, duration, () -> {
 
-            boolean defenseNeeded =
-                    mafiaPlayService.calculateDayResult(roomId);
+            boolean defenseNeeded = safely(roomId, "투표 결과 정산", () -> mafiaPlayService.calculateDayResult(roomId));
 
             if (defenseNeeded) {
                 scheduleNextPhase(
@@ -125,7 +125,7 @@ public class MafiaPhaseServiceImpl implements MafiaPhaseService {
         int duration = 15;
 
         scheduleNextPhase(roomId, duration, () -> {
-            boolean gameEnded = mafiaPlayService.calculateDayResult(roomId);
+            boolean gameEnded = safely(roomId, "최후 변론 결과 정산", () -> mafiaPlayService.calculateDayResult(roomId));
 
             if (gameEnded) {
                 stopTimer(roomId);
@@ -153,9 +153,30 @@ public class MafiaPhaseServiceImpl implements MafiaPhaseService {
         return roomTimers.containsKey(roomId);
     }
 
+    /**
+     * 정산 중 예외를 격리한다. 실패한 정산은 "결과 없음"으로 보고 게임은 다음 단계로 계속 진행한다.
+     * 기존: 예외가 타이머 작업 밖으로 전파되어 다음 단계 예약 코드가 실행되지 않았고, 게임이 그 단계에서 영원히 멈췄다
+     *       (예: 밤에 지목된 참가자가 나가 정산 중 조회 실패).
+     */
+    private boolean safely(Long roomId, String step, BooleanSupplier calculation) {
+        try {
+            return calculation.getAsBoolean();
+        } catch (Exception e) {
+            log.error("방 [{}] {} 실패 - 결과 없이 다음 단계로 진행", roomId, step, e);
+            return false;
+        }
+    }
+
     private void scheduleNextPhase(Long roomId, int seconds, Runnable task) {
         stopTimer(roomId);
-        ScheduledFuture<?> future = taskScheduler.schedule(task, Instant.now().plusSeconds(seconds));
+        Runnable logged = () -> {
+            try {
+                task.run();
+            } catch (Exception e) {
+                log.error("방 [{}] 단계 진행 작업 실패", roomId, e);
+            }
+        };
+        ScheduledFuture<?> future = taskScheduler.schedule(logged, Instant.now().plusSeconds(seconds));
         roomTimers.put(roomId, future);
     }
 }
