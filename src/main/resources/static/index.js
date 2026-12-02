@@ -504,7 +504,7 @@ async function navigateTo(pageName) {
     if (!content) return;
 
     try {
-        const response = await fetch(`${pageName}.html`);
+        const response = await fetch(`fragments/${pageName}.html`);
         if (!response.ok) throw new Error('페이지 로드 실패');
 
         const html = await response.text();

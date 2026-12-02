@@ -1,6 +1,6 @@
 const SERVER_URL = window.location.origin;
 const API_BASE = `${SERVER_URL}/api`;
-// 로그인이 필요할 때 이동하는 주소: index.html 이 로그인 화면을 바로 띄운다 (login.html 은 조각이라 직접 열면 깨짐)
+// 로그인이 필요할 때 이동하는 주소: index.html 이 로그인 화면을 바로 띄운다 (login/signup/gameMenu 는 index.html 안에 끼워 넣는 조각이라 fragments/ 에 있음)
 const LOGIN_PAGE_URL = 'index.html?page=login';
 
 // =====================================================
