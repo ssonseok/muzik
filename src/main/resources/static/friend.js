@@ -10,14 +10,8 @@ backLobbyBtn.addEventListener('click', function () {
         window.location.href = 'lobby.html';
     }
 });
-const userId = localStorage.getItem('userId');
-const nickname = localStorage.getItem('nickname');
-
-if (!userId) {
-    alert("로그인이 필요합니다.");
-    window.location.href = LOGIN_PAGE_URL;
-} else {
-    document.getElementById('myInfo').innerText = `${nickname}님 환영합니다!`;
+if (requireLogin()) {
+    document.getElementById('myInfo').innerText = `${localStorage.getItem('nickname')}님 환영합니다!`;
 }
 
 window.onload = function() {
@@ -31,15 +25,9 @@ function sendFriendRequest() {
         alert('상대방 닉네임을 입력하세요.');
         return;
     }
-
-    const token = localStorage.getItem('accessToken');
-
     fetch(`${SERVER_URL}/api/friends/request`, {
         method: 'POST',
-        headers: {
-            'Content-Type': 'application/json',
-            'Authorization': 'Bearer ' + token
-        },
+        headers: authHeaders(true),
         body: JSON.stringify({ targetNickname: targetNickname })
     })
     .then(async response => {
@@ -53,10 +41,8 @@ function sendFriendRequest() {
 }
 
 function fetchReceivedRequests() {
-    const token = localStorage.getItem('accessToken');
-
     fetch(`${SERVER_URL}/api/friends/requests/received`, {
-        headers: { 'Authorization': 'Bearer ' + token }
+        headers: authHeaders()
     })
     .then(response => {
         if (!response.ok) throw new Error('받은 요청 목록 조회 실패');
@@ -89,11 +75,9 @@ function fetchReceivedRequests() {
 }
 
 function acceptFriendRequest(friendshipId) {
-    const token = localStorage.getItem('accessToken');
-
     fetch(`${SERVER_URL}/api/friends/accept/${friendshipId}`, {
         method: 'PATCH',
-        headers: { 'Authorization': 'Bearer ' + token }
+        headers: authHeaders()
     })
     .then(async response => {
         const message = response.ok ? await response.text() : await readErrorMessage(response);
@@ -106,10 +90,8 @@ function acceptFriendRequest(friendshipId) {
 }
 
 function fetchFriendList() {
-    const token = localStorage.getItem('accessToken');
-
     fetch(`${SERVER_URL}/api/friends`, {
-        headers: { 'Authorization': 'Bearer ' + token }
+        headers: authHeaders()
     })
     .then(response => {
         if (!response.ok) throw new Error('친구 목록 조회 실패');

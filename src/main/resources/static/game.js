@@ -4,14 +4,11 @@ window.HAS_OWN_SOCKET = true;
 const urlParams = new URLSearchParams(window.location.search);
     const roomId = parseInt(urlParams.get('roomId'));
 
-    const accessToken = localStorage.getItem('accessToken');
-    const nickname = localStorage.getItem('nickname');
-
-    if (!roomId || !accessToken) {
-        alert("잘못된 접근입니다. 다시 로그인해 주세요.");
-        window.location.href = LOGIN_PAGE_URL;
-    } else {
-        document.getElementById('myInfo').innerText = nickname;
+    if (!roomId) {
+        alert("잘못된 접근입니다. 방 정보가 없습니다.");
+        window.location.href = 'lobby.html';
+    } else if (requireLogin("잘못된 접근입니다. 다시 로그인해 주세요.")) {
+        document.getElementById('myInfo').innerText = localStorage.getItem('nickname');
         document.getElementById('roomTitle').innerText = `#${roomId}`;
     }
 
@@ -51,7 +48,7 @@ const urlParams = new URLSearchParams(window.location.search);
         stompClient.debug = null;
 
         // 보낸 사람 정보는 서버가 이 토큰으로 판단함 (senderId/sender를 보내지 않음)
-        stompClient.connect({ 'Authorization': `Bearer ${accessToken}` }, function (frame) {
+        stompClient.connect(stompHeaders(), function (frame) {
 
 
             stompClient.subscribe(`/topic/rooms/${roomId}`, function (message) {
@@ -161,7 +158,7 @@ async function leaveRoom() {
     try {
         await fetch(`${SERVER_URL}/api/rooms/${roomId}/leave`, {
             method: 'POST',
-            headers: { 'Authorization': `Bearer ${accessToken}` }
+            headers: authHeaders()
         });
     } catch (error) {
         console.error('퇴장 요청 중 오류 발생:', error);

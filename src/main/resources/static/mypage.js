@@ -1,8 +1,7 @@
 document.addEventListener('DOMContentLoaded', async () => {
     const userId = localStorage.getItem('userId');
-    const token = localStorage.getItem('accessToken');
 
-    if (!userId || !token) {
+    if (!userId || !isLoggedIn()) {
         alert("로그인 정보가 없습니다. 다시 로그인해 주세요.");
         window.location.href = 'lobby.html';
         return;
@@ -11,9 +10,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     try {
         const response = await fetch(`${SERVER_URL}/api/users/${userId}/stats`, {
             method: 'GET',
-            headers: {
-                'Authorization': `Bearer ${token}`
-            }
+            headers: authHeaders()
         });
 
         if (response.ok) {
