@@ -4,7 +4,6 @@ window.HAS_OWN_SOCKET = true;
 const ROOMS_API = `${API_BASE}/mafia/rooms`;
 const MAFIA_API = `${API_BASE}/mafia`;
 
-
 // ================================
 // URL / JWT
 // ================================
@@ -21,9 +20,8 @@ if (!roomId) {
 
 if (!accessToken) {
     alert('로그인이 필요합니다.');
-    window.location.href = 'index.html';
+    window.location.href = LOGIN_PAGE_URL;
 }
-
 
 // ================================
 // DOM
@@ -31,7 +29,6 @@ if (!accessToken) {
 
 const myNickname = document.getElementById('myNickname');
 
-//const roomName = document.getElementById('roomName');
 const playerCount = document.getElementById('playerCount');
 const gamePhase = document.getElementById('gamePhase');
 const timer = document.getElementById('timer');
@@ -73,7 +70,6 @@ const mafiaChatInput =
     document.getElementById('mafiaChatInput');
 const mafiaChatSendBtn =
     document.getElementById('mafiaChatSendBtn');
-//const gameLog = document.getElementById('gameLog');
 const gameMain = document.querySelector('.game-main');
 const gameAreaPanel = document.getElementById('gameAreaPanel');
 const defenseAgreeBtn =
@@ -86,7 +82,6 @@ let defenseTargetNickname = null;
 let currentDay = 1;
 let isFirstNight = true;
 let defenseTargetParticipantId = null;
-
 
 // ================================
 // STOMP
@@ -127,8 +122,6 @@ async function loadMyInfo() {
 
         const data = await response.json();
 
-        console.log('내 정보:', data);
-
         renderMyInfo(data);
 
     } catch (error) {
@@ -162,8 +155,6 @@ async function loadParticipants() {
         }
 
         const participants = await response.json();
-
-        console.log('참가자 목록:', participants);
 
         renderParticipants(participants);
 
@@ -203,7 +194,6 @@ function startTimer(seconds) {
 
         timer.textContent = timeText;
 
-
         // ================================
         // GAME AREA TIMER
         // 현재 Phase에 맞는 타이머만 변경
@@ -218,7 +208,6 @@ function startTimer(seconds) {
 
                 break;
 
-
             case 'DAY':
 
                 document.getElementById('dayTimer')
@@ -226,14 +215,12 @@ function startTimer(seconds) {
 
                 break;
 
-
             case 'VOTE':
 
                 document.getElementById('voteTimer')
                     .textContent = timeText;
 
                 break;
-
 
             case 'DEFENSE':
 
@@ -244,17 +231,14 @@ function startTimer(seconds) {
         }
     }
 
-
     // 시작하자마자 한 번 표시
     updateTimer();
-
 
     timerInterval = setInterval(() => {
 
         remainingSeconds--;
 
         updateTimer();
-
 
         if (remainingSeconds <= 0) {
 
@@ -359,14 +343,6 @@ async function sendNominationVote() {
             return;
         }
 
-        const message =
-            await response.text();
-
-        console.log(
-            '1차 지목 투표 결과:',
-            message
-        );
-
         alert('투표가 접수되었습니다.');
 
         voteBtn.disabled = true;
@@ -414,11 +390,6 @@ async function sendDefenseVote(isAgree) {
             return;
         }
 
-        console.log(
-            '찬반 투표 완료:',
-            isAgree ? '찬성' : '반대'
-        );
-
         defenseAgreeBtn.disabled = true;
         defenseDisagreeBtn.disabled = true;
 
@@ -459,11 +430,6 @@ function renderVoteTargets(participants) {
                 selectedTargetId =
                     participant.participantId;
 
-                console.log(
-                    '투표 대상 선택:',
-                    participant
-                );
-
                 // 선택된 버튼 표시
                 const buttons =
                     voteTargetArea.querySelectorAll('.target-player');
@@ -480,18 +446,6 @@ function renderVoteTargets(participants) {
     });
 }
 
-//function addGameLog(message) {
-//
-//    const logElement =
-//        document.createElement('div');
-//
-//    logElement.textContent = message;
-//
-//    gameLog.appendChild(logElement);
-//
-//    gameLog.scrollTop =
-//        gameLog.scrollHeight;
-//}
 function addSystemChat(message) {
 
     const messageElement =
@@ -507,7 +461,6 @@ function addSystemChat(message) {
     chatMessages.scrollTop =
         chatMessages.scrollHeight;
 }
-
 
 // ================================
 // 내 정보 출력
@@ -583,7 +536,6 @@ function renderMyInfo(data) {
     renderNightAction();
 }
 
-
 function handlePoliceInvestigationResult(data) {
 
     if (!data) {
@@ -616,10 +568,6 @@ function handlePoliceInvestigationResult(data) {
     chatMessages.scrollTop =
         chatMessages.scrollHeight;
 
-    console.log(
-        '경찰 조사 결과:',
-        resultMessage
-    );
 }
 function handleSoldierShieldMessage(data) {
 
@@ -757,10 +705,6 @@ async function loadParticipantsForNight() {
 
                     button.classList.add('selected');
 
-                    console.log(
-                        '선택한 대상:',
-                        selectedTargetId
-                    );
                 });
 
                 nightTargetArea.appendChild(button);
@@ -777,8 +721,6 @@ async function loadParticipantsForNight() {
             '대상 목록을 불러오지 못했습니다.';
     }
 }
-
-
 
 // ================================
 // STOMP 연결
@@ -800,8 +742,6 @@ function connectWebSocket() {
             Authorization: `Bearer ${accessToken}`
         },
         function (frame) {
-
-            console.log('STOMP 연결 성공:', frame);
 
             gameMessage.textContent =
                 '게임 서버에 연결되었습니다.';
@@ -835,8 +775,6 @@ function subscribeRoom() {
 
             const data = JSON.parse(message.body);
 
-            console.log('Phase:', data);
-
             handlePhase(data);
         }
     );
@@ -867,8 +805,6 @@ function subscribeRoom() {
 
             const data = JSON.parse(message.body);
 
-            console.log('Game:', data);
-
             handleGameMessage(data);
         }
     );
@@ -883,8 +819,6 @@ function subscribeRoom() {
 
             const data = JSON.parse(message.body);
 
-            console.log('Chat:', data);
-
             handleChatMessage(data);
         }
     );
@@ -893,8 +827,6 @@ function subscribeRoom() {
         function (message) {
 
             const data = JSON.parse(message.body);
-
-            console.log('게임 종료:', data);
 
             handleGameEnd(data);
         }
@@ -917,16 +849,13 @@ function subscribeRoom() {
         handleSoldierShieldMessage(JSON.parse(message.body));
     });
 
-    console.log('방 구독 완료:', roomId);
 }
-
 
 // ================================
 // Phase 처리
 // ================================
 
 function handlePhase(data) {
-    console.log('===== PHASE 수신 =====', data);
 
     const phase = data.phase;
     if (!phase) return;
@@ -941,7 +870,6 @@ function handlePhase(data) {
         'phase-defense'
     );
 
-
     switch (phase) {
 
         case 'WAITING':
@@ -953,7 +881,6 @@ function handlePhase(data) {
 
             startTimer(10);
             break;
-
 
         case 'NIGHT':
             gameAreaPanel.classList.add('phase-night');
@@ -984,7 +911,6 @@ function handlePhase(data) {
 
             break;
 
-
         case 'DAY': {
             gameAreaPanel.classList.add('phase-day');
             // 낮에는 공용 채팅 가능
@@ -1008,7 +934,6 @@ function handlePhase(data) {
 
             break;
         }
-
 
         case 'VOTE': {
             gameAreaPanel.classList.add('phase-vote');
@@ -1039,7 +964,6 @@ function handlePhase(data) {
             break;
         }
 
-
         case 'DEFENSE':
             gameAreaPanel.classList.add('phase-defense');
             setGeneralChatState(
@@ -1063,7 +987,6 @@ function handlePhase(data) {
 
             break;
 
-
         default:
 
             setGeneralChatState(false);
@@ -1074,9 +997,6 @@ function handlePhase(data) {
     }
 }
 function handleGameEnd(data) {
-
-    console.log('최종 게임 결과:', data);
-    console.log('게임 종료 시점 isMyHost:', isMyHost);
 
     gamePhase.textContent = 'END';
     timer.textContent = '-';
@@ -1128,7 +1048,6 @@ function handleGameEnd(data) {
 
         addSystemChat(resultMessage);
     }
-    console.log('버튼 표시 직전 isMyHost:', isMyHost);
 
     // ============================
     // 다시 게임 시작
@@ -1139,12 +1058,10 @@ function handleGameEnd(data) {
         startGameBtn.style.display = 'block';
         startGameBtn.disabled = false;
         startGameBtn.textContent = '다시 게임 시작';
-        console.log('방장 버튼 표시 완료');
 
     } else {
 
         startGameBtn.style.display = 'none';
-        console.log('방장이 아니므로 버튼 숨김');
     }
 }
 function setGeneralChatState(enabled) {
@@ -1162,9 +1079,9 @@ function setGeneralChatState(enabled) {
 function showTransitionMessage(title, message, nextPhaseMessage) {
 
     gameMessage.innerHTML = `
-        <div class="transition-title">${title}</div>
-        <div class="transition-message">${message}</div>
-        <div class="transition-next">${nextPhaseMessage}</div>
+        <div class="transition-title">${escapeHtml(title)}</div>
+        <div class="transition-message">${escapeHtml(message)}</div>
+        <div class="transition-next">${escapeHtml(nextPhaseMessage)}</div>
         <div class="transition-count">3</div>
     `;
 
@@ -1221,13 +1138,10 @@ async function loadVoteTargets() {
     }
 }
 
-
 // ================================
 // 게임 메시지 처리
 // ================================
 function handleGameMessage(data) {
-
-    console.log('게임 메시지 수신:', data);
 
     if (data.message) {
         gameMessage.textContent = data.message;
@@ -1320,8 +1234,6 @@ function handleGameMessage(data) {
     }
 }
 
-
-
 // ================================
 // 채팅 처리
 // ================================
@@ -1352,7 +1264,6 @@ function handleMafiaChatMessage(data) {
     mafiaChatMessages.scrollTop =
         mafiaChatMessages.scrollHeight;
 }
-
 
 // ================================
 // 채팅 전송
@@ -1408,7 +1319,6 @@ function sendMafiaChat() {
     mafiaChatInput.value = '';
 }
 
-
 // ================================
 // 게임 시작
 // ================================
@@ -1442,8 +1352,6 @@ async function startGame() {
             return;
         }
 
-        console.log('게임 시작 요청 성공');
-
     } catch (error) {
 
         console.error('게임 시작 실패:', error);
@@ -1452,10 +1360,6 @@ async function startGame() {
     }
 }
 async function restartGame() {
-
-    console.log('=== restartGame 호출 ===');
-    console.log('accessToken 존재:', !!accessToken);
-    console.log('roomId:', roomId);
 
     try {
         const response = await fetch(
@@ -1469,19 +1373,13 @@ async function restartGame() {
             }
         );
 
-        console.log('restart 응답 상태:', response.status);
-
         if (!response.ok) {
             const message = await readErrorMessage(response);
-
-            console.log('restart 응답 내용:', message);
 
             throw new Error(
                 message || '게임 재시작에 실패했습니다.'
             );
         }
-
-        console.log('게임 재시작 성공');
 
         currentDay = 1;
         isFirstNight = true;
@@ -1503,9 +1401,6 @@ async function restartGame() {
 }
 
 async function sendNightAction() {
-
-    console.log('🔥🔥 sendNightAction 호출됨');
-
 
     if (!selectedTargetId) {
         alert('행동할 대상을 선택하세요.');
@@ -1577,7 +1472,6 @@ async function sendNightAction() {
     }
 }
 
-
 // ================================
 // 방 나가기
 // ================================
@@ -1629,7 +1523,6 @@ async function leaveRoom() {
     }
 }
 
-
 // ================================
 // 게임 영역 초기화
 // ================================
@@ -1641,7 +1534,6 @@ function hideAllGameAreas() {
     voteArea.style.display = 'none';
     defenseArea.style.display = 'none';
 }
-
 
 // ================================
 // 이벤트
@@ -1714,7 +1606,6 @@ defenseDisagreeBtn.addEventListener(
         sendDefenseVote(false);
     }
 );
-
 
 // ================================
 // 시작

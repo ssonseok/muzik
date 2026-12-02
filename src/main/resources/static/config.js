@@ -1,6 +1,7 @@
-//const SERVER_URL = 'https://port-0-muzik-mssmiyt9653e0177.sel3.cloudtype.app';
 const SERVER_URL = window.location.origin;
 const API_BASE = `${SERVER_URL}/api`;
+// 로그인이 필요할 때 이동하는 주소: index.html 이 로그인 화면을 바로 띄운다 (login.html 은 조각이라 직접 열면 깨짐)
+const LOGIN_PAGE_URL = 'index.html?page=login';
 
 // =====================================================
 // JWT 인증 공통 처리 (모든 페이지가 이 파일을 먼저 로드함)
@@ -62,11 +63,27 @@ window.fetch = async function (input, init) {
         authExpiredHandled = true;
         clearAuth();
         alert('로그인이 만료되었습니다. 다시 로그인해주세요.');
-        window.location.href = 'index.html';
+        window.location.href = LOGIN_PAGE_URL;
     }
 
     return response;
 };
+
+// =====================================================
+// 사용자 입력(닉네임, 방 이름, 채팅)을 innerHTML 템플릿에 넣을 때 반드시 거친다 (XSS 방지)
+// 가능하면 textContent 를 쓰고, HTML 문자열이 꼭 필요할 때만 사용
+// =====================================================
+function escapeHtml(value) {
+    if (value === null || value === undefined) {
+        return '';
+    }
+    return String(value)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#039;');
+}
 
 // =====================================================
 // 서버 오류 메시지 읽기
