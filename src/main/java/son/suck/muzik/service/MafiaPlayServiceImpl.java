@@ -527,6 +527,8 @@ public class MafiaPlayServiceImpl implements MafiaPlayService {
                                     participant.isAlive()
                             );
 
+                            result.put("left", participant.isLeftGame());
+
                             result.put(
                                     "score",
                                     participant.getCurrentScore()

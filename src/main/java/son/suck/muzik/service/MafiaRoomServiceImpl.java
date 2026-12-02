@@ -170,7 +170,8 @@ public class MafiaRoomServiceImpl implements MafiaRoomService {
                         participant.getId(),
                         participant.getUser().getNickname(),
                         participant.isAlive(),
-                        participant.isHost()
+                        participant.isHost(),
+                        participant.isLeftGame()
                 ))
                 .toList();
     }
