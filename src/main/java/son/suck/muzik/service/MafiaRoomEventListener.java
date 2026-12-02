@@ -46,5 +46,13 @@ public class MafiaRoomEventListener {
         messagingTemplate.convertAndSend(
                 "/sub/room/" + roomId + "/participants",
                 mafiaRoomService.getParticipants(roomId));
+
+        // 게임 도중 이탈(탈주) -> 그 자리에서 승패 판정. 끝났으면 커밋 후 단계 타이머·메모리 정리
+        if (event.change() == RoomChangedEvent.Change.LEFT && mafiaPlayService.handleParticipantLeft(roomId)) {
+            AfterCommit.run(() -> {
+                mafiaPhaseService.stopTimer(roomId);
+                mafiaPlayService.resetGameData(roomId);
+            });
+        }
     }
 }

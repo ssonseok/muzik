@@ -2,6 +2,7 @@ package son.suck.muzik.domain;
 
 import jakarta.persistence.*;
 import lombok.*;
+import org.hibernate.annotations.ColumnDefault;
 
 @Entity
 @Getter
@@ -38,6 +39,15 @@ public class GameParticipant {
     @Column(nullable = false)
     private boolean isSoldierShieldUsed = false;
 
+    /**
+     * 진행 중인 게임에서 나감(탈주). 게임이 그 사람을 참조하고 있을 수 있어(밤 지목, 투표)
+     * 행을 바로 지우지 않고 표시만 해 두었다가 게임이 끝나면 정리한다.
+     * 운영 DB 에는 ddl-auto 로 추가되므로 기존 행이 깨지지 않게 기본값을 둔다.
+     */
+    @Column(nullable = false)
+    @ColumnDefault("false")
+    private boolean leftGame = false;
+
     @Builder
     public GameParticipant(Users user, GameRoom gameRoom, boolean isHost) {
         this.user = user;
@@ -68,6 +78,13 @@ public class GameParticipant {
     // 다음 판 시작할 때 점수 초기화용 메서드
     public void resetScore() {
         this.currentScore = 0;
+    }
+
+    /** 게임 도중 이탈: 사망으로 취급하고 방장 권한을 내려놓는다 */
+    public void leaveDuringGame() {
+        this.leftGame = true;
+        this.isAlive = false;
+        this.isHost = false;
     }
 
     public void useSoldierShield() {

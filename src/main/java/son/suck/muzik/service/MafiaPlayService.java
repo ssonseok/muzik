@@ -26,4 +26,6 @@ public interface MafiaPlayService {
     boolean isExecutionTarget(Long roomId, Long participantId);
     //다시시작
     void resetGameData(Long roomId);
+    // 진행 중 게임에서 누가 나갔을 때(탈주) 즉시 승패 판정. 게임이 끝났으면 true
+    boolean handleParticipantLeft(Long roomId);
 }
