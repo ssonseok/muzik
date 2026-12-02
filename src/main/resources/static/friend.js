@@ -15,7 +15,7 @@ const nickname = localStorage.getItem('nickname');
 
 if (!userId) {
     alert("로그인이 필요합니다.");
-    window.location.href = 'index.html';
+    window.location.href = LOGIN_PAGE_URL;
 } else {
     document.getElementById('myInfo').innerText = `${nickname}님 환영합니다!`;
 }
@@ -74,7 +74,7 @@ function fetchReceivedRequests() {
         data.forEach(req => {
             const tr = document.createElement('tr');
             tr.innerHTML = `
-                <td><b>${req.requesterNickname}</b>님의 친구 요청</td>
+                <td><b>${escapeHtml(req.requesterNickname)}</b>님의 친구 요청</td>
                 <td style="text-align: right;">
                     <button class="neon-btn neon-btn-pink" style="padding: 4px 10px; font-size: 12px;" onclick="acceptFriendRequest(${req.friendshipId})">✅ 수락</button>
                 </td>
@@ -134,7 +134,7 @@ function fetchFriendList() {
             else if (friend.status === 'PLAYING') statusText = '🔴 게임 중';
 
             tr.innerHTML = `
-                <td><b>${friend.friendNickname}</b></td>
+                <td><b>${escapeHtml(friend.friendNickname)}</b></td>
                 <td style="text-align: right;">${statusText}</td>
             `;
             tbody.appendChild(tr);

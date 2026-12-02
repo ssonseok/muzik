@@ -9,7 +9,7 @@ const nickname = localStorage.getItem('nickname');
 
 if (!token || !userId) {
     alert("로그인이 필요합니다.");
-    window.location.href = 'index.html';
+    window.location.href = LOGIN_PAGE_URL;
 } else {
     const myInfoElem = document.getElementById('myInfo');
     if (myInfoElem) myInfoElem.innerText = nickname;
@@ -71,8 +71,8 @@ function renderRoomList(rooms) {
 
         tr.innerHTML = `
             <td>#${room.roomId}</td>
-            <td style="font-weight: 600; text-align: left; padding-left: 20px;">${room.roomName}</td>
-            <td><span class="genre-badge">${room.genre || '전체'}</span></td>
+            <td style="font-weight: 600; text-align: left; padding-left: 20px;">${escapeHtml(room.roomName)}</td>
+            <td><span class="genre-badge">${escapeHtml(room.genre || '전체')}</span></td>
             <td><b style="color:#00F2FE;">${room.currentPlayers}</b> / ${room.maxPlayers}</td>
             <td style="color: ${room.roomStatus === 'WAITING' ? '#00FF87' : '#FF007F'};">${room.roomStatus || 'WAITING'}</td>
             <td>
@@ -209,7 +209,7 @@ function renderLobbyFriends(friends) {
         item.innerHTML = `
             <div style="display: flex; align-items: center; gap: 10px;">
                 <span style="width: 8px; height: 8px; border-radius: 50%; background-color: ${statusColor}; display: inline-block;"></span>
-                <span style="${nameColor}">${friend.friendNickname}</span>
+                <span style="${nameColor}">${escapeHtml(friend.friendNickname)}</span>
             </div>
             <span style="font-size: 11px; color: ${statusColor}; font-weight: 500;">${statusText}</span>
         `;

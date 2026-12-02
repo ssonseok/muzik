@@ -504,7 +504,7 @@ async function navigateTo(pageName) {
     if (!content) return;
 
     try {
-        const response = await fetch(`${pageName}.html`);
+        const response = await fetch(`fragments/${pageName}.html`);
         if (!response.ok) throw new Error('페이지 로드 실패');
 
         const html = await response.text();
@@ -526,5 +526,13 @@ document.addEventListener('DOMContentLoaded', function() {
     // 토큰이 "있는지"가 아니라 "만료되지 않았는지"로 판단 (config.js)
     if (isLoggedIn()) {
         navigateTo('gameMenu');
+        return;
+    }
+
+    // 로그인이 필요해서 넘어온 경우(?page=login) 메인을 거치지 않고 로그인 화면을 바로 표시
+    // 허용 목록으로 제한 (주소 값으로 임의 파일을 불러오지 못하게)
+    const requestedPage = new URLSearchParams(window.location.search).get('page');
+    if (requestedPage === 'login' || requestedPage === 'signup') {
+        navigateTo(requestedPage);
     }
 });

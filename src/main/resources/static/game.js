@@ -9,7 +9,7 @@ const urlParams = new URLSearchParams(window.location.search);
 
     if (!roomId || !accessToken) {
         alert("잘못된 접근입니다. 다시 로그인해 주세요.");
-        window.location.href = 'index.html';
+        window.location.href = LOGIN_PAGE_URL;
     } else {
         document.getElementById('myInfo').innerText = nickname;
         document.getElementById('roomTitle').innerText = `#${roomId}`;
@@ -77,7 +77,9 @@ const urlParams = new URLSearchParams(window.location.search);
             p.style.margin = "3px 0";
 
             if (data.type === 'TALK') {
-                p.innerHTML = `<b>[${data.sender || '알림'}]</b>: ${data.message}`;
+                const name = document.createElement('b');
+                name.textContent = `[${data.sender || '알림'}]`;
+                p.append(name, `: ${data.message}`);
             } else if (data.type === 'ANSWER_AND_NEXT') {
                 p.style.color = "green";
                 p.style.fontWeight = "bold";
@@ -95,7 +97,9 @@ const urlParams = new URLSearchParams(window.location.search);
                 p.innerText = data.message;
             } else if (data.type === 'ENTER' || data.type === 'LEAVE') {
                 p.style.color = "gray";
-                p.innerHTML = `<i>${data.message}</i>`;
+                const notice = document.createElement('i');
+                notice.textContent = data.message;
+                p.appendChild(notice);
             } else {
                 p.innerText = data.message;
             }

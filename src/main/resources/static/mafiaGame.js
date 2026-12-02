@@ -23,7 +23,7 @@ function getAccessToken() {
 
     if (!token) {
         alert('로그인이 필요합니다.');
-        window.location.href = 'index.html';
+        window.location.href = LOGIN_PAGE_URL;
         return null;
     }
 
@@ -439,19 +439,6 @@ function getRoomStatusText(status) {
 // XSS 방지
 // ================================
 
-function escapeHtml(value) {
-
-    if (value === null || value === undefined) {
-        return '';
-    }
-
-    return String(value)
-        .replace(/&/g, '&amp;')
-        .replace(/</g, '&lt;')
-        .replace(/>/g, '&gt;')
-        .replace(/"/g, '&quot;')
-        .replace(/'/g, '&#039;');
-}
 
 
 // ================================
