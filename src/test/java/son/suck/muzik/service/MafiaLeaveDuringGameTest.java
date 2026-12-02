@@ -21,11 +21,14 @@ import son.suck.muzik.repository.GameParticipantRepository;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.ScheduledFuture;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.mock;
 
@@ -102,6 +105,10 @@ class MafiaLeaveDuringGameTest {
 
         mafiaRoomService.leaveRoom(roomId, target.getUser().getId());   // 지목된 사람이 [나가기]
         nextRequest();
+
+        // 채팅창 안내
+        verify(messagingTemplate).convertAndSend(eq("/sub/room/" + roomId + "/game"),
+                eq(Map.of("type", "PLAYER_LEFT", "message", "💀 " + target.getUser().getNickname() + "님이 탈주하여 사망하였습니다.")));
 
         int scheduledBeforeNightEnd = scheduled.size();
 

@@ -173,6 +173,12 @@ function showTransitionMessage(title, message, nextPhaseMessage) {
 
 function handleGameMessage(data) {
 
+    // 게임 도중 누가 나감(탈주) -> 진행 안내 영역은 그대로 두고 채팅창에만 표시
+    if (data.type === 'PLAYER_LEFT') {
+        addSystemChat(data.message);
+        return;
+    }
+
     if (data.message) {
         gameMessage.textContent = data.message;
     }

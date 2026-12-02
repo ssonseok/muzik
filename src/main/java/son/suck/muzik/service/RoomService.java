@@ -118,14 +118,14 @@ public class RoomService {
 
         if (room.getParticipants().isEmpty()) {
             gameRoomRepository.delete(room);
-            publishLeft(room, true, userId, nickname);
+            publishLeft(room, true, userId, nickname, false);
             return true;
         }
 
         if (target.isHost()) {
             room.getParticipants().get(0).updateHost(true);
         }
-        publishLeft(room, false, userId, nickname);
+        publishLeft(room, false, userId, nickname, false);
         return false;
     }
 
@@ -145,14 +145,14 @@ public class RoomService {
         List<GameParticipant> remaining = activeParticipants(room);
         if (remaining.isEmpty()) {
             gameRoomRepository.delete(room);
-            publishLeft(room, true, userId, nickname);
+            publishLeft(room, true, userId, nickname, true);
             return true;
         }
 
         if (wasHost) {
             remaining.get(0).updateHost(true);
         }
-        publishLeft(room, false, userId, nickname);
+        publishLeft(room, false, userId, nickname, true);
         return false;
     }
 
@@ -187,9 +187,9 @@ public class RoomService {
         eventPublisher.publishEvent(new RoomChangedEvent(room.getId(), room.getRoomType(), change, roomDeleted));
     }
 
-    private void publishLeft(GameRoom room, boolean roomDeleted, Long userId, String nickname) {
+    private void publishLeft(GameRoom room, boolean roomDeleted, Long userId, String nickname, boolean duringGame) {
         eventPublisher.publishEvent(new RoomChangedEvent(
-                room.getId(), room.getRoomType(), Change.LEFT, roomDeleted, userId, nickname));
+                room.getId(), room.getRoomType(), Change.LEFT, roomDeleted, userId, nickname, duringGame));
     }
 
     private boolean isParticipant(GameRoom room, Long userId) {
