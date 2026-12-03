@@ -123,6 +123,12 @@ async function loadStats(userId, path, prefix, render) {
 }
 
 document.addEventListener('DOMContentLoaded', async () => {
+    // 어느 게임에서 들어왔는지(?from=mafia)에 따라 돌아갈 로비가 다르다. 허용된 값만 쓴다
+    const fromMafia = new URLSearchParams(location.search).get('from') === 'mafia';
+    document.getElementById('backBtn').addEventListener('click', () => {
+        location.href = fromMafia ? 'mafiaGame.html' : 'lobby.html';
+    });
+
     const userId = localStorage.getItem('userId');
 
     if (!userId || !isLoggedIn()) {
