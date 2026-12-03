@@ -11,8 +11,6 @@ import son.suck.muzik.domain.Users;
 import son.suck.muzik.dto.LoginRequestDto;
 import son.suck.muzik.dto.LoginResponseDto;
 import son.suck.muzik.dto.SignupRequestDto;
-import son.suck.muzik.dto.UserStatsResponseDto;
-import son.suck.muzik.repository.GameHistoryResultRepository;
 import son.suck.muzik.repository.GameParticipantRepository;
 import son.suck.muzik.repository.UserStatusRepository;
 import son.suck.muzik.repository.UsersRepository;
@@ -25,7 +23,6 @@ import java.util.regex.Pattern;
 public class UserServiceImpl implements UserService {
 
     private final UsersRepository usersRepository;
-    private final GameHistoryResultRepository gameHistoryResultRepository;
     private final JwtTokenProvider jwtTokenProvider;
     private final UserStatusRepository userStatusRepository;
     private final PasswordEncoder passwordEncoder;
@@ -95,15 +92,6 @@ public class UserServiceImpl implements UserService {
 
     private static boolean isBcryptHash(String value) {
         return value != null && BCRYPT_PATTERN.matcher(value).matches();
-    }
-
-    @Override
-    public UserStatsResponseDto getUserStats(Long userId) {
-        long totalGames = gameHistoryResultRepository.countByUserId(userId);
-        long winCount = gameHistoryResultRepository.countByUserIdAndRanking(userId, 1);
-        Integer maxScore = gameHistoryResultRepository.findMaxScoreByUserId(userId);
-
-        return UserStatsResponseDto.of(totalGames, winCount, maxScore);
     }
 
     /**

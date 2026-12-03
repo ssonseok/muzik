@@ -9,6 +9,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import son.suck.muzik.controller.UserController;
 import son.suck.muzik.service.UserService;
+import son.suck.muzik.service.UserStatsService;
 import son.suck.muzik.support.TestTokens;
 
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -30,6 +31,8 @@ class LegacyPageRedirectTest {
 
     @MockitoBean
     UserService userService;
+    @MockitoBean
+    UserStatsService userStatsService;
 
     @Test
     @DisplayName("/login.html 직접 접속 -> index.html?page=login 으로 이동 (로그인 없이)")

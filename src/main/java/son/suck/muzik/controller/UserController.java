@@ -10,6 +10,7 @@ import son.suck.muzik.dto.LoginResponseDto;
 import son.suck.muzik.dto.SignupRequestDto;
 import son.suck.muzik.dto.UserStatsResponseDto;
 import son.suck.muzik.service.UserService;
+import son.suck.muzik.service.UserStatsService;
 
 @RestController
 @RequiredArgsConstructor
@@ -17,6 +18,7 @@ import son.suck.muzik.service.UserService;
 public class UserController {
 
     private final UserService userService;
+    private final UserStatsService userStatsService;
 
     /**
      * 1. 회원가입 API
@@ -41,7 +43,7 @@ public class UserController {
 
     @GetMapping("/{userId}/stats")
     public ResponseEntity<UserStatsResponseDto> getUserStats(@PathVariable("userId") Long userId) {
-        return ResponseEntity.ok(userService.getUserStats(userId));
+        return ResponseEntity.ok(userStatsService.getMuzikStats(userId));
     }
 
     /**
