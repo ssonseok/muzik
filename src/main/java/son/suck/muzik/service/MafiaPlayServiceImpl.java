@@ -9,6 +9,7 @@ import son.suck.muzik.domain.GameParticipant;
 import son.suck.muzik.domain.GamePhase;
 import son.suck.muzik.domain.GameRoom;
 import son.suck.muzik.domain.MafiaDeathCause;
+import son.suck.muzik.domain.MafiaTeam;
 import son.suck.muzik.domain.Mafia_Role;
 import son.suck.muzik.domain.RoomStatus;
 import son.suck.muzik.dto.MafiaExecutionVoteRequestDto;
@@ -51,6 +52,7 @@ public class MafiaPlayServiceImpl implements MafiaPlayService {
     private final ConcurrentHashMap<Long, Integer> nightsPlayed = new ConcurrentHashMap<>();
     private final SimpMessagingTemplate messagingTemplate;
     private final UserActivityService userActivityService;
+    private final MafiaRecordService mafiaRecordService;
 
     @Override
     public void processNightAction(Long userId, MafiaNightActionRequestDto request) {
@@ -414,6 +416,11 @@ public class MafiaPlayServiceImpl implements MafiaPlayService {
 
         GameRoom room = findRoom(roomId);
 
+        // 이미 끝난 판이면 다시 판정·저장·방송하지 않음 (한 판이 두 번 기록되는 것 방지)
+        if (room.getRoomStatus() == RoomStatus.END) {
+            return true;
+        }
+
         List<GameParticipant> participants =
                 gameParticipantRepository.findByGameRoomIdWithUser(roomId);
 
@@ -472,6 +479,10 @@ public class MafiaPlayServiceImpl implements MafiaPlayService {
         room.updatePhase(GamePhase.END);
 
         gameRoomRepository.save(room);
+
+        // 게임 기록 저장 (종료 상태와 같은 트랜잭션, 탈주자 포함 전원)
+        mafiaRecordService.recordGameEnd(room, participants, MafiaTeam.valueOf(winner),
+                deathCauses.getOrDefault(roomId, new ConcurrentHashMap<>()), nightsPlayed.getOrDefault(roomId, 0));
 
         // 친구 목록 표시: 게임 중 -> 방 입장 (탈주자는 이미 방을 떠났으므로 제외)
         userActivityService.backToRoom(
