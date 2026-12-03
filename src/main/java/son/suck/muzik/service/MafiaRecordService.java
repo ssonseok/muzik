@@ -6,6 +6,8 @@ import org.springframework.transaction.annotation.Transactional;
 import son.suck.muzik.domain.*;
 import son.suck.muzik.repository.GameRecordRepository;
 import son.suck.muzik.repository.MafiaPlayerResultRepository;
+import son.suck.muzik.repository.MafiaRoleStatsRepository;
+import son.suck.muzik.repository.UserGameStatsRepository;
 import son.suck.muzik.repository.MafiaRecordDetailRepository;
 
 import java.time.LocalDateTime;
@@ -13,7 +15,7 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * 끝난 마피아 게임을 기록한다 (공통 game_record·game_record_player + 마피아 상세).
+ * 끝난 마피아 게임을 기록한다 (공통 game_record·game_record_player + 마피아 상세) + 누적 통계 갱신.
  * 게임 종료 판정과 같은 트랜잭션에서 호출되어, 종료 상태와 기록이 함께 커밋되거나 함께 롤백된다.
  */
 @Service
@@ -23,6 +25,8 @@ public class MafiaRecordService {
     private final GameRecordRepository gameRecordRepository;
     private final MafiaRecordDetailRepository detailRepository;
     private final MafiaPlayerResultRepository playerResultRepository;
+    private final UserGameStatsRepository userGameStatsRepository;
+    private final MafiaRoleStatsRepository roleStatsRepository;
 
     /**
      * @param participants 종료 시점의 참가자 전원 (탈주자 포함)
@@ -53,6 +57,15 @@ public class MafiaRecordService {
                     .leftGame(p.isLeftGame())
                     .deathCause(p.isLeftGame() ? MafiaDeathCause.LEFT : deathCauses.get(p.getId()))
                     .build());
+        }
+
+        // 누적 통계 반영 (같은 트랜잭션, DB 에서 원자적 증가)
+        for (int i = 0; i < participants.size(); i++) {
+            GameParticipant p = participants.get(i);
+            Long userId = p.getUser().getId();
+            int win = rows.get(i).getResult() == GameResult.WIN ? 1 : 0;
+            userGameStatsRepository.increment(userId, room.getRoomType().name(), win, p.isLeftGame() ? 1 : 0);
+            roleStatsRepository.increment(userId, p.getMafiaRole().name(), win, p.isAlive() ? 1 : 0);
         }
 
         detailRepository.save(MafiaRecordDetail.builder()

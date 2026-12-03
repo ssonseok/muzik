@@ -7,6 +7,10 @@ import son.suck.muzik.domain.*;
 import son.suck.muzik.dto.MafiaNightActionRequestDto;
 import son.suck.muzik.repository.GameRecordPlayerRepository;
 import son.suck.muzik.repository.GameRecordRepository;
+import son.suck.muzik.repository.MafiaRoleStatsRepository;
+import son.suck.muzik.repository.UserGameStatsRepository;
+import son.suck.muzik.dto.MafiaExecutionVoteRequestDto;
+import org.springframework.test.util.ReflectionTestUtils;
 
 import java.util.List;
 
@@ -22,6 +26,10 @@ class MafiaGameRecordTest extends MafiaGameTestSupport {
     GameRecordRepository recordRepository;
     @Autowired
     GameRecordPlayerRepository recordPlayerRepository;
+    @Autowired
+    UserGameStatsRepository userGameStatsRepository;
+    @Autowired
+    MafiaRoleStatsRepository roleStatsRepository;
 
     @Test
     @DisplayName("시민 2명 탈주로 마피아 승: 마피아 WIN, 경찰 LOSE, 탈주자 LOSE(사인 LEFT) + 판 상세")
@@ -113,6 +121,129 @@ class MafiaGameRecordTest extends MafiaGameTestSupport {
         leave(participants().stream().filter(p -> p.getMafiaRole() == Mafia_Role.CITIZEN).findFirst().orElseThrow());
 
         assertThat(recordRepository.findAll()).filteredOn(r -> roomId.equals(r.getRoomId())).isEmpty();
+    }
+
+    @Test
+    @DisplayName("[통계] 한 판이 끝나면 유저별·직업별 누적 통계가 함께 갱신된다")
+    void statsUpdatedOnGameEnd() {
+        GameParticipant mafia = withRole(Mafia_Role.MAFIA);
+        List<GameParticipant> citizens = participants().stream()
+                .filter(p -> p.getMafiaRole() == Mafia_Role.CITIZEN).toList();
+
+        leave(citizens.get(0));
+        leave(citizens.get(1));   // 마피아 승리로 종료
+
+        UserGameStats mafiaStats = userGameStatsRepository
+                .findByUserIdAndGameType(mafia.getUser().getId(), RoomType.mafia).orElseThrow();
+        assertThat(mafiaStats.getPlays()).isEqualTo(1);
+        assertThat(mafiaStats.getWins()).isEqualTo(1);
+
+        UserGameStats leaverStats = userGameStatsRepository
+                .findByUserIdAndGameType(citizens.get(0).getUser().getId(), RoomType.mafia).orElseThrow();
+        assertThat(leaverStats.getWins()).isZero();
+        assertThat(leaverStats.getLeaves()).isEqualTo(1);
+
+        assertThat(roleStatsRepository.findByUserId(mafia.getUser().getId()))
+                .singleElement()
+                .satisfies(r -> {
+                    assertThat(r.getRole()).isEqualTo(Mafia_Role.MAFIA);
+                    assertThat(r.getWins()).isEqualTo(1);
+                    assertThat(r.getSurvived()).isEqualTo(1);
+                });
+    }
+
+    @Test
+    @DisplayName("[정합성] 같은 방에서 두 판(투표 처형으로 종료 -> 다시 시작 -> 탈주로 종료) 후 통계 = 원본 기록 재계산 값")
+    void statsMatchRecordsAfterTwoGames() {
+        // 1판: 투표로 마피아 처형 -> 시민팀 승리 (아무도 나가지 않음)
+        executeMafiaByVote();
+        assertThat(em.find(GameRoom.class, roomId).getRoomStatus()).isEqualTo(RoomStatus.END);
+        assertThat(participants()).hasSize(4);
+
+        // 다시 시작 -> 직업 재배정 -> 2판: 마피아 탈주로 시민팀 승리
+        Long host = participants().stream().filter(GameParticipant::isHost).findFirst().orElseThrow().getUser().getId();
+        mafiaRoomService.restartGame(roomId, host);
+        nextRequest();
+        mafiaRoomService.startGame(roomId, host);
+        nextRequest();
+        runLatestScheduled();   // 대기 끝 -> 밤
+        nextRequest();
+        leave(withRole(Mafia_Role.MAFIA));
+
+        assertThat(recordRepository.findAll()).filteredOn(r -> roomId.equals(r.getRoomId())).hasSize(2);
+        assertThat(userGameStatsRepository.findAll()).as("4명 모두 2판").allMatch(s -> s.getPlays() == 2);
+
+        // 집계 테이블 == 원본(game_record_player, mafia_player_result) GROUP BY
+        assertThat(userGameStatsRows()).containsExactlyInAnyOrderElementsOf(userGameStatsFromRecords());
+        assertThat(roleStatsRows()).containsExactlyInAnyOrderElementsOf(roleStatsFromRecords());
+
+        // 1판 처형된 마피아의 사망 원인
+        assertThat(em.createQuery("select count(m) from MafiaPlayerResult m where m.deathCause = :c", Long.class)
+                .setParameter("c", MafiaDeathCause.EXECUTION).getSingleResult()).isEqualTo(1L);
+    }
+
+    /** 첫 밤부터 진행: 밤(행동 없음) -> 낮 -> 투표(전원 마피아 지목) -> 최후 변론(찬성) -> 처형 */
+    private void executeMafiaByVote() {
+        runLatestScheduled();   // 밤 종료 -> 3초 뒤 낮 예약
+        runLatestScheduled();   // 낮 시작
+        runLatestScheduled();   // 낮 종료 -> 3초 뒤 투표 예약
+        runLatestScheduled();   // 투표 시작
+        nextRequest();
+
+        GameParticipant mafia = withRole(Mafia_Role.MAFIA);
+        participants().forEach(voter -> {
+            Long target = voter.getId().equals(mafia.getId()) ? firstNonMafia().getId() : mafia.getId();
+            mafiaPlayService.processNominationVote(voter.getUser().getId(), vote(target));
+        });
+        runLatestScheduled();   // 투표 종료 -> 최후 변론 예약
+        runLatestScheduled();   // 최후 변론 시작
+        nextRequest();
+
+        participants().forEach(voter -> {
+            MafiaExecutionVoteRequestDto agree = new MafiaExecutionVoteRequestDto();
+            ReflectionTestUtils.setField(agree, "roomId", roomId);
+            ReflectionTestUtils.setField(agree, "agree", true);
+            mafiaPlayService.processDefenseVote(voter.getUser().getId(), agree);
+        });
+        runLatestScheduled();   // 최후 변론 종료 -> 처형 -> 마피아 0 -> 시민팀 승리
+        nextRequest();
+    }
+
+    private List<String> userGameStatsRows() {
+        return userGameStatsRepository.findAll().stream()
+                .map(s -> s.getUser().getId() + "/" + s.getGameType() + "/" + s.getPlays() + "/" + s.getWins() + "/" + s.getLeaves())
+                .toList();
+    }
+
+    private List<String> userGameStatsFromRecords() {
+        return em.createQuery("""
+                        select p.user.id, r.gameType, count(p),
+                               sum(case when p.result = son.suck.muzik.domain.GameResult.WIN then 1 else 0 end),
+                               sum(case when m.leftGame = true then 1 else 0 end)
+                        from GameRecordPlayer p join p.record r, MafiaPlayerResult m
+                        where m.id = p.id
+                        group by p.user.id, r.gameType
+                        """, Object[].class).getResultList().stream()
+                .map(row -> row[0] + "/" + row[1] + "/" + row[2] + "/" + row[3] + "/" + row[4])
+                .toList();
+    }
+
+    private List<String> roleStatsRows() {
+        return roleStatsRepository.findAll().stream()
+                .map(s -> s.getUser().getId() + "/" + s.getRole() + "/" + s.getPlays() + "/" + s.getWins() + "/" + s.getSurvived())
+                .toList();
+    }
+
+    private List<String> roleStatsFromRecords() {
+        return em.createQuery("""
+                        select p.user.id, m.role, count(m),
+                               sum(case when p.result = son.suck.muzik.domain.GameResult.WIN then 1 else 0 end),
+                               sum(case when m.survived = true then 1 else 0 end)
+                        from MafiaPlayerResult m join m.recordPlayer p
+                        group by p.user.id, m.role
+                        """, Object[].class).getResultList().stream()
+                .map(row -> row[0] + "/" + row[1] + "/" + row[2] + "/" + row[3] + "/" + row[4])
+                .toList();
     }
 
     // ===== helpers =====
