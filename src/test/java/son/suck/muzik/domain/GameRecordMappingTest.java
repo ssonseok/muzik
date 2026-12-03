@@ -65,6 +65,28 @@ class GameRecordMappingTest {
     }
 
     @Test
+    @DisplayName("노래 퀴즈도 같은 공통 테이블 + 노래 퀴즈 상세(판: 장르·출제 곡 수 / 참가자: 점수·맞힌 곡·순위)")
+    void muzikSaveAndLoad() {
+        Users winner = user("winner");
+        GameRecord record = GameRecord.builder()
+                .gameType(RoomType.muzik).roomId(3L).playerCount(1).endedAt(LocalDateTime.now()).build();
+        GameRecordPlayer row = record.addPlayer(winner, GameResult.WIN);
+        recordRepository.save(record);
+
+        em.persist(MuzikRecordDetail.builder().record(record).genre("발라드").musicCount(10).startYear(2000).endYear(2010).build());
+        em.persist(MuzikPlayerResult.builder().recordPlayer(row).score(70).correctCount(7).ranking(1).build());
+        em.flush();
+        em.clear();
+
+        MuzikRecordDetail detail = em.find(MuzikRecordDetail.class, record.getId());
+        assertThat(detail.getGenre()).isEqualTo("발라드");
+        assertThat(detail.getMusicCount()).isEqualTo(10);
+        MuzikPlayerResult result = em.find(MuzikPlayerResult.class, row.getId());
+        assertThat(result.getCorrectCount()).isEqualTo(7);
+        assertThat(result.getRanking()).isEqualTo(1);
+    }
+
+    @Test
     @DisplayName("같은 판에 같은 사람을 두 번 기록하면 DB 유니크 제약이 막는다")
     void samePlayerTwiceRejected() {
         Users someone = user("someone");
