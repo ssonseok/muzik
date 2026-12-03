@@ -46,7 +46,7 @@ class GamePlayServiceImplTest {
                 mock(GameParticipantRepository.class),
                 mock(UsersRepository.class),
                 musicRepository,
-                mock(GameHistoryRepository.class)
+                mock(MuzikRecordService.class)
         );
 
         room = Fixtures.muzikRoom(ROOM);

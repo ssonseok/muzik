@@ -7,7 +7,6 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import son.suck.muzik.domain.*;
 import son.suck.muzik.dto.ChatMessageDto;
-import son.suck.muzik.dto.GameResultSaveDto;
 import son.suck.muzik.repository.*;
 import son.suck.muzik.session.GameSession;
 
@@ -25,7 +24,7 @@ public class GamePlayServiceImpl implements GamePlayService {
     private final GameParticipantRepository gameParticipantRepository;
     private final UsersRepository usersRepository;
     private final MusicRepository musicRepository;
-    private final GameHistoryRepository gameHistoryRepository;
+    private final MuzikRecordService muzikRecordService;
 
     private final Map<Long, GameSession> activeGames = new ConcurrentHashMap<>();
 
@@ -140,6 +139,7 @@ public class GamePlayServiceImpl implements GamePlayService {
 
             // 닉네임이 아닌 userId 기준으로 점수 부여
             findParticipant(gameRoom, message.getSenderId()).addScore(10);
+            session.recordCorrect(message.getSenderId());
 
             // 다음 라운드가 남아있는 경우
             if (session.hasNextRound()) {
@@ -156,18 +156,13 @@ public class GamePlayServiceImpl implements GamePlayService {
             }
             //모든 문제를 맞춰서 게임이 완전히 끝난 경우
             else {
-                finishGame(gameRoom.getId());
-                gameRoom.updateStatus(RoomStatus.WAITING);
-                activeGames.remove(gameRoom.getId()); // 메모리 세션 삭제로 메모리 누수 방지
-
-                String scoreBoard = gameRoom.getParticipants().stream()
-                        .sorted((p1, p2) -> Integer.compare(p2.getCurrentScore(), p1.getCurrentScore()))
-                        .map(p -> "[" + p.getUser().getNickname() + ": " + p.getCurrentScore() + "점]")
-                        .collect(Collectors.joining(", "));
-
+                if (!endGame(gameRoom, session)) {
+                    message.setType("TALK");
+                    return message;
+                }
                 message.setType("GAME_END");
                 message.setYoutubeId(null);
-                message.setMessage("모든 문제를 맞췄습니다! 게임이 종료됩니다.\n[최종 순위] -> " + scoreBoard);
+                message.setMessage("모든 문제를 맞췄습니다! 게임이 종료됩니다.\n[최종 순위] -> " + scoreBoard(gameRoom));
             }
         } else {
             // 정답이 아니면 일반 채팅으로 처리
@@ -240,19 +235,15 @@ public class GamePlayServiceImpl implements GamePlayService {
             message.setMessage("과반수 찬성으로 스킵되었습니다! 원곡: '" + skippedMusic.getTitle() + "' (" + skippedMusic.getArtist() + ")\n"
                     + "다음 라운드(" + (session.getCurrentRound() + 1) + "라운드) 시작!");
         } else {
-            finishGame(gameRoom.getId());
             // 마지막 곡에서 스킵된 경우 게임 종료 처리
-            gameRoom.updateStatus(RoomStatus.WAITING);
-            activeGames.remove(gameRoom.getId()); // 메모리 세션 삭제
-
-            String scoreBoard = gameRoom.getParticipants().stream()
-                    .sorted((p1, p2) -> Integer.compare(p2.getCurrentScore(), p1.getCurrentScore()))
-                    .map(p -> "[" + p.getUser().getNickname() + ": " + p.getCurrentScore() + "점]")
-                    .collect(Collectors.joining(", "));
-
+            if (!endGame(gameRoom, session)) {
+                message.setType("TALK");
+                message.setMessage("현재 진행 중인 게임이 없습니다.");
+                return message;
+            }
             message.setType("GAME_END");
             message.setYoutubeId(null);
-            message.setMessage("마지막 곡이 스킵되어 게임이 종료되었습니다!\n[최종 순위] -> " + scoreBoard);
+            message.setMessage("마지막 곡이 스킵되어 게임이 종료되었습니다!\n[최종 순위] -> " + scoreBoard(gameRoom));
         }
 
         return message;
@@ -272,58 +263,39 @@ public class GamePlayServiceImpl implements GamePlayService {
         return activeGames.size();
     }
 
-    @Transactional
-    public void saveGameHistory(Long roomId, List<GameResultSaveDto> resultsDto) {
-        // 방 정보 조회 (장르 추출)
-        GameRoom gameRoom = gameRoomRepository.findById(roomId)
-                .orElseThrow(() -> new IllegalArgumentException("존재하지 않는 방입니다. ID: " + roomId));
-
-        // 부모 GameHistory 엔티티 생성
-        GameHistory gameHistory = GameHistory.builder()
-                .playGenre(gameRoom.getGenre())
-                .build();
-
-        resultsDto.sort((a, b) -> Integer.compare(b.getFinalScore(), a.getFinalScore()));
-
-        //순위 계산 및 자식 GameHistoryResult 추가
-        int rank = 1;
-        for (GameResultSaveDto dto : resultsDto) {
-            Users user = usersRepository.findById(dto.getUserId())
-                    .orElseThrow(() -> new IllegalArgumentException("존재하지 않는 유저입니다. ID: " + dto.getUserId()));
-
-            GameHistoryResult result = GameHistoryResult.builder()
-                    .user(user)
-                    .gameHistory(gameHistory)
-                    .finalScore(dto.getFinalScore())
-                    .ranking(rank++)
-                    .build();
-
-            // 양방향 매핑 리스트에 추가 (CascadeType.ALL에 의해 함께 저장됨)
-            gameHistory.getResults().add(result);
-        }
-        gameHistoryRepository.save(gameHistory);
+    /** 지금 출제 중인 곡 제목 (테스트용) */
+    String currentMusicTitle(Long roomId) {
+        return activeGames.get(roomId).getCurrentMusic().getTitle();
     }
 
-    // 기존 게임 완료/종료 처리 메서드
-    @Transactional
-    public void finishGame(Long roomId) {
-        GameRoom gameRoom = gameRoomRepository.findById(roomId)
-                .orElseThrow(() -> new IllegalArgumentException("존재하지 않는 방입니다."));
+    /**
+     * 게임 종료: 기록 저장 + 방을 대기 상태로 + 참가자 상태를 '방 안'으로.
+     * 진행 중 게임 목록에서 이 세션을 꺼내는 데 성공한 요청만 종료 처리한다.
+     * (마지막 곡에 정답·스킵이 거의 동시에 들어와도 기록은 한 번만 남는다)
+     *
+     * @return 이번 호출이 게임을 끝냈으면 true, 이미 다른 요청이 끝낸 게임이면 false
+     */
+    private boolean endGame(GameRoom gameRoom, GameSession session) {
+        if (!activeGames.remove(gameRoom.getId(), session)) {
+            return false;
+        }
 
-        List<GameResultSaveDto> resultsDto = gameRoom.getParticipants().stream()
-                .map(p -> new GameResultSaveDto(p.getUser().getId(), p.getCurrentScore()))
-                .collect(Collectors.toList());
-
-        // 방금 추가한 저장 메서드 호출
-        saveGameHistory(roomId, resultsDto);
+        muzikRecordService.recordGameEnd(gameRoom, session);
 
         gameRoom.updateStatus(RoomStatus.WAITING);
-
         gameRoom.getParticipants().forEach(participant -> {
             UserStatus status = participant.getUser().getUserStatus();
             if (status != null) {
-                status.updateInRoom(roomId);
+                status.updateInRoom(gameRoom.getId());
             }
         });
+        return true;
+    }
+
+    private String scoreBoard(GameRoom gameRoom) {
+        return gameRoom.getParticipants().stream()
+                .sorted((p1, p2) -> Integer.compare(p2.getCurrentScore(), p1.getCurrentScore()))
+                .map(p -> "[" + p.getUser().getNickname() + ": " + p.getCurrentScore() + "점]")
+                .collect(Collectors.joining(", "));
     }
 }
