@@ -13,7 +13,7 @@ public interface MafiaRoleStatsRepository extends JpaRepository<MafiaRoleStats, 
     List<MafiaRoleStats> findByUserId(Long userId);
 
     /** 직업별 한 판 결과 반영 (원자적 upsert) */
-    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Modifying(flushAutomatically = true)
     @Query(value = """
             INSERT INTO mafia_role_stats (user_id, role, plays, wins, survived)
             VALUES (:userId, :role, 1, :win, :survived)

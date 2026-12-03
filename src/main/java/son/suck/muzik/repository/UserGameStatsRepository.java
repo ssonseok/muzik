@@ -17,7 +17,7 @@ public interface UserGameStatsRepository extends JpaRepository<UserGameStats, Lo
      * 한 판 결과 반영: 행이 없으면 만들고, 있으면 DB 에서 직접 더한다 (원자적 upsert).
      * 읽고-더하고-쓰는 방식은 같은 유저의 판이 동시에 끝나면 한쪽 증가가 사라질 수 있어 쓰지 않는다.
      */
-    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Modifying(flushAutomatically = true)
     @Query(value = """
             INSERT INTO user_game_stats (user_id, game_type, plays, wins, leaves)
             VALUES (:userId, :gameType, 1, :win, :left)
