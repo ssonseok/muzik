@@ -13,9 +13,9 @@
 
     <div class="stat-section-title">🎵 노래 퀴즈</div>
 
-    <div id="muzikEmpty" class="stat-empty" hidden>아직 플레이한 기록이 없어요</div>
+    <div id="muzikEmpty" class="stat-empty">불러오는 중...</div>
 
-    <div id="muzikStats">
+    <div id="muzikStats" hidden>
         <div class="stat-item">
             <span>플레이</span>
             <span class="stat-value"><span id="totalGames">0</span> 판</span>
@@ -37,6 +37,28 @@
 
         <div class="stat-section-title">장르별 정답률</div>
         <div id="genreList"></div>
+    </div>
+
+    <div class="stat-section-title" style="margin-top: 30px;">🕵️ 마피아</div>
+
+    <div id="mafiaEmpty" class="stat-empty">불러오는 중...</div>
+
+    <div id="mafiaStats" hidden>
+        <div class="stat-item">
+            <span>플레이</span>
+            <span class="stat-value"><span id="mafiaTotalGames">0</span> 판</span>
+        </div>
+        <div class="stat-item">
+            <span>승리</span>
+            <span class="stat-value"><span id="mafiaWinCount">0</span> 회 (<span id="mafiaWinRate">0</span>%)</span>
+        </div>
+        <div class="stat-item">
+            <span>탈주</span>
+            <span class="stat-value"><span id="mafiaLeaves">0</span> 회</span>
+        </div>
+
+        <div class="stat-section-title">직업별 승률</div>
+        <div id="roleList"></div>
     </div>
 
     <button class="neon-btn neon-btn-pink" style="width: 100%; margin-top: 25px; padding: 12px;" onclick="location.href='lobby.html'">로비로 돌아가기</button>

@@ -1,3 +1,13 @@
+/** 카드 상태: message 가 있으면 그 문구만(기록 없음·불러오기 실패), null 이면 통계 본문을 보여준다 */
+function showSection(prefix, message) {
+    const notice = document.getElementById(prefix + 'Empty');
+    notice.hidden = message === null;
+    if (message !== null) {
+        notice.textContent = message;
+    }
+    document.getElementById(prefix + 'Stats').hidden = message !== null;
+}
+
 /** 정답률: 출제 곡 수를 모르면(null) "-" */
 function formatAccuracy(accuracy) {
     return accuracy === null || accuracy === undefined ? '-' : accuracy + '%';
@@ -31,8 +41,7 @@ function createGenreRow(genre) {
 
 function renderMuzikStats(data) {
     const empty = !data.totalGames;
-    document.getElementById('muzikEmpty').hidden = !empty;
-    document.getElementById('muzikStats').hidden = empty;
+    showSection('muzik', empty ? '아직 플레이한 기록이 없어요' : null);
     if (empty) {
         return;
     }
@@ -52,6 +61,67 @@ function renderMuzikStats(data) {
     genreList.replaceChildren(...data.genres.map(createGenreRow));
 }
 
+const ROLE_NAMES = { MAFIA: '마피아', POLICE: '경찰', DOCTOR: '의사', SOLDIER: '군인', CITIZEN: '시민' };
+
+/** 직업 한 줄: 이름 + 승률 (이긴 판/한 판), 해본 적 없으면 "-" */
+function createRoleRow(role) {
+    const row = document.createElement('div');
+    row.className = 'genre-row';
+
+    const head = document.createElement('div');
+    head.className = 'genre-row-head';
+    const name = document.createElement('span');
+    name.textContent = ROLE_NAMES[role.role] ?? role.role;
+    const value = document.createElement('span');
+    value.textContent = role.plays > 0
+        ? `${formatAccuracy(role.winRate)} (${role.wins} / ${role.plays})`
+        : '-';
+    head.append(name, value);
+
+    const meter = document.createElement('div');
+    meter.className = 'stat-meter';
+    const fill = document.createElement('div');
+    fill.className = 'stat-meter-fill';
+    fill.style.width = (role.winRate ?? 0) + '%';
+    meter.appendChild(fill);
+
+    row.append(head, meter);
+    return row;
+}
+
+function renderMafiaStats(data) {
+    const empty = !data.totalGames;
+    showSection('mafia', empty ? '아직 플레이한 기록이 없어요' : null);
+    if (empty) {
+        return;
+    }
+
+    document.getElementById('mafiaTotalGames').textContent = data.totalGames;
+    document.getElementById('mafiaWinCount').textContent = data.winCount;
+    document.getElementById('mafiaWinRate').textContent = data.winRate;
+    document.getElementById('mafiaLeaves').textContent = data.leaves;
+    document.getElementById('roleList').replaceChildren(...data.roles.map(createRoleRow));
+}
+
+/** 통계 API 하나를 불러와 그리기. 실패해도 다른 게임 카드는 영향받지 않게 true/false 로 알린다 */
+async function loadStats(userId, path, prefix, render) {
+    try {
+        const response = await fetch(`${SERVER_URL}/api/users/${userId}/${path}`, {
+            method: 'GET',
+            headers: authHeaders()
+        });
+        if (!response.ok) {
+            showSection(prefix, '불러오지 못했어요');
+            return false;
+        }
+        render(await response.json());
+        return true;
+    } catch (error) {
+        showSection(prefix, '불러오지 못했어요');
+        return false;
+    }
+}
+
 document.addEventListener('DOMContentLoaded', async () => {
     const userId = localStorage.getItem('userId');
 
@@ -61,18 +131,12 @@ document.addEventListener('DOMContentLoaded', async () => {
         return;
     }
 
-    try {
-        const response = await fetch(`${SERVER_URL}/api/users/${userId}/stats`, {
-            method: 'GET',
-            headers: authHeaders()
-        });
-
-        if (response.ok) {
-            renderMuzikStats(await response.json());
-        } else {
-            alert("전적 정보를 불러오지 못했습니다.");
-        }
-    } catch (error) {
+    const loads = [
+        loadStats(userId, 'stats', 'muzik', renderMuzikStats),
+        loadStats(userId, 'mafia-stats', 'mafia', renderMafiaStats)
+    ];
+    const results = await Promise.all(loads);
+    if (results.includes(false)) {
         alert("전적 정보를 불러오지 못했습니다.");
     }
 });
