@@ -46,6 +46,10 @@ class StatsIncrementTest {
     MafiaRoleStatsRepository roleStatsRepository;
     @Autowired
     UsersRepository usersRepository;
+    @Autowired
+    MuzikUserStatsRepository userStatsRepository;
+    @Autowired
+    MuzikGenreStatsRepository genreStatsRepository;
 
     private TransactionTemplate tx() {
         return new TransactionTemplate(transactionManager);
@@ -56,6 +60,8 @@ class StatsIncrementTest {
         tx().executeWithoutResult(s -> {
             em.createQuery("delete from UserGameStats").executeUpdate();
             em.createQuery("delete from MafiaRoleStats").executeUpdate();
+            em.createQuery("delete from MuzikUserStats").executeUpdate();
+            em.createQuery("delete from MuzikGenreStats").executeUpdate();
             em.createQuery("delete from UserStatus").executeUpdate();
             em.createQuery("delete from Users").executeUpdate();
         });
@@ -122,6 +128,64 @@ class StatsIncrementTest {
         UserGameStats stats = userGameStatsRepository.findByUserIdAndGameType(userId, RoomType.mafia).orElseThrow();
         assertThat(stats.getPlays()).as("증가가 하나도 사라지지 않음").isEqualTo(threads);
         assertThat(stats.getWins()).isEqualTo(threads);
+    }
+
+    @Test
+    @DisplayName("노래 퀴즈 통계: 점수·맞힌 곡·출제 곡은 더하고, 최고점은 큰 값만 남는다 / 장르별은 유저 × 장르 행")
+    void muzikStats() {
+        Long userId = newUser("d");
+
+        tx().executeWithoutResult(s -> userStatsRepository.increment(userId, 70, 7, 10));
+        tx().executeWithoutResult(s -> userStatsRepository.increment(userId, 40, 4, 10));   // 최고점보다 낮은 판
+        tx().executeWithoutResult(s -> genreStatsRepository.increment(userId, "발라드", 7, 10));
+        tx().executeWithoutResult(s -> genreStatsRepository.increment(userId, "발라드", 4, 10));
+        tx().executeWithoutResult(s -> genreStatsRepository.increment(userId, "K-POP", 1, 20));
+
+        MuzikUserStats stats = userStatsRepository.findByUserId(userId).orElseThrow();
+        assertThat(stats.getTotalScore()).isEqualTo(110);
+        assertThat(stats.getBestScore()).as("70 다음 40 -> 70 유지").isEqualTo(70);
+        assertThat(stats.getCorrectCount()).isEqualTo(11);
+        assertThat(stats.getMusicCount()).isEqualTo(20);
+
+        List<MuzikGenreStats> genres = genreStatsRepository.findByUserId(userId);
+        MuzikGenreStats ballad = genres.stream().filter(g -> g.getGenre().equals("발라드")).findFirst().orElseThrow();
+        assertThat(genres).hasSize(2);
+        assertThat(ballad.getPlays()).isEqualTo(2);
+        assertThat(ballad.getCorrectCount()).isEqualTo(11);
+        assertThat(ballad.getMusicCount()).isEqualTo(20);
+    }
+
+    @Test
+    @DisplayName("[동시성] 점수가 다른 판 20개가 동시에 끝나도 총점은 합계, 최고점은 그중 최댓값")
+    void concurrentMuzikStats() throws Exception {
+        Long userId = newUser("e");
+        int threads = 20;
+        ExecutorService pool = Executors.newFixedThreadPool(threads);
+        CountDownLatch ready = new CountDownLatch(threads);
+        CountDownLatch go = new CountDownLatch(1);
+        List<Future<?>> results = new ArrayList<>();
+
+        for (int i = 1; i <= threads; i++) {
+            int score = i * 10;   // 10, 20, ... 200
+            results.add(pool.submit(() -> {
+                ready.countDown();
+                go.await();
+                tx().executeWithoutResult(s -> userStatsRepository.increment(userId, score, score / 10, 20));
+                return null;
+            }));
+        }
+        ready.await();
+        go.countDown();
+        for (Future<?> f : results) {
+            f.get(30, TimeUnit.SECONDS);
+        }
+        pool.shutdown();
+
+        MuzikUserStats stats = userStatsRepository.findByUserId(userId).orElseThrow();
+        assertThat(stats.getTotalScore()).as("10 + 20 + ... + 200").isEqualTo(2100);
+        assertThat(stats.getBestScore()).isEqualTo(200);
+        assertThat(stats.getCorrectCount()).isEqualTo(210);
+        assertThat(stats.getMusicCount()).isEqualTo(400);
     }
 
     private Long newUser(String name) {

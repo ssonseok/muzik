@@ -122,7 +122,72 @@ class MuzikGameRecordTest {
         assertResult(rowsByNickname(singleRecord()).get("guest"), 30, 3, 1, GameResult.WIN);
     }
 
+    @Test
+    @DisplayName("누적 통계: 두 판 뒤 판수·1위 횟수·총점·최고점·정답률·장르별 값이 원본 기록 GROUP BY 결과와 같다")
+    void statsMatchRawRecords() {
+        // 1판: guest 2곡, host 1곡 -> guest 단독 1위
+        answerCurrent(guest);
+        answerCurrent(host);
+        answerCurrent(guest);
+
+        // 2판: host 3곡
+        assertThat(gamePlayService.processStart(message(host, "시작")).getType()).isEqualTo("START");
+        nextRequest();
+        answerCurrent(host);
+        answerCurrent(host);
+        answerCurrent(host);
+
+        // 기대값 직접 확인
+        MuzikUserStats hostStats = muzikStats(host);
+        assertThat(hostStats.getTotalScore()).isEqualTo(40);
+        assertThat(hostStats.getBestScore()).isEqualTo(30);
+        assertThat(hostStats.getCorrectCount()).isEqualTo(4);
+        assertThat(hostStats.getMusicCount()).as("3곡 × 2판").isEqualTo(6);
+        UserGameStats hostGames = em.createQuery(
+                "select s from UserGameStats s where s.user.id = :u and s.gameType = :t", UserGameStats.class)
+                .setParameter("u", host.getId()).setParameter("t", RoomType.muzik).getSingleResult();
+        assertThat(hostGames.getPlays()).isEqualTo(2);
+        assertThat(hostGames.getWins()).isEqualTo(1);
+
+        // 모든 유저에 대해 집계 테이블 == 원본 GROUP BY
+        List<Object[]> raw = em.createQuery("""
+                select rp.user.id, sum(r.score), max(r.score), sum(r.correctCount), sum(d.musicCount)
+                from MuzikPlayerResult r join r.recordPlayer rp
+                join MuzikRecordDetail d on d.id = rp.record.id
+                group by rp.user.id
+                """, Object[].class).getResultList();
+        assertThat(raw).hasSize(3);
+        for (Object[] row : raw) {
+            MuzikUserStats stats = em.createQuery("select s from MuzikUserStats s where s.user.id = :u", MuzikUserStats.class)
+                    .setParameter("u", row[0]).getSingleResult();
+            assertThat(stats.getTotalScore()).isEqualTo(((Number) row[1]).longValue());
+            assertThat(stats.getBestScore()).isEqualTo(((Number) row[2]).intValue());
+            assertThat(stats.getCorrectCount()).isEqualTo(((Number) row[3]).intValue());
+            assertThat(stats.getMusicCount()).isEqualTo(((Number) row[4]).intValue());
+        }
+
+        List<Object[]> rawGenre = em.createQuery("""
+                select rp.user.id, d.genre, count(r), sum(r.correctCount), sum(d.musicCount)
+                from MuzikPlayerResult r join r.recordPlayer rp
+                join MuzikRecordDetail d on d.id = rp.record.id
+                group by rp.user.id, d.genre
+                """, Object[].class).getResultList();
+        for (Object[] row : rawGenre) {
+            MuzikGenreStats stats = em.createQuery(
+                    "select s from MuzikGenreStats s where s.user.id = :u and s.genre = :g", MuzikGenreStats.class)
+                    .setParameter("u", row[0]).setParameter("g", row[1]).getSingleResult();
+            assertThat(stats.getPlays()).isEqualTo(((Number) row[2]).intValue());
+            assertThat(stats.getCorrectCount()).isEqualTo(((Number) row[3]).intValue());
+            assertThat(stats.getMusicCount()).isEqualTo(((Number) row[4]).intValue());
+        }
+    }
+
     // ---- helpers ----
+
+    private MuzikUserStats muzikStats(Users user) {
+        return em.createQuery("select s from MuzikUserStats s where s.user.id = :u", MuzikUserStats.class)
+                .setParameter("u", user.getId()).getSingleResult();
+    }
 
     /** 지금 나오는 곡의 정답을 user 가 입력 */
     private void answerCurrent(Users user) {
