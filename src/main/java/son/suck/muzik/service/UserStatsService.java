@@ -3,18 +3,26 @@ package son.suck.muzik.service;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import son.suck.muzik.domain.Mafia_Role;
+import son.suck.muzik.domain.MafiaRoleStats;
 import son.suck.muzik.domain.MuzikGenreStats;
 import son.suck.muzik.domain.MuzikUserStats;
 import son.suck.muzik.domain.RoomType;
 import son.suck.muzik.domain.UserGameStats;
+import son.suck.muzik.dto.MafiaStatsResponseDto;
 import son.suck.muzik.dto.UserStatsResponseDto;
 import son.suck.muzik.dto.UserStatsResponseDto.GenreStat;
+import son.suck.muzik.repository.MafiaRoleStatsRepository;
 import son.suck.muzik.repository.MuzikGenreStatsRepository;
 import son.suck.muzik.repository.MuzikUserStatsRepository;
 import son.suck.muzik.repository.UserGameStatsRepository;
 
 import java.util.Comparator;
+import java.util.Arrays;
 import java.util.List;
+import java.util.Map;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 
 /**
  * 내 정보 조회. 원본 기록(game_record_player 등)을 집계하지 않고 누적 통계 테이블을 한 행씩 읽는다
@@ -28,6 +36,7 @@ public class UserStatsService {
     private final UserGameStatsRepository gameStatsRepository;
     private final MuzikUserStatsRepository muzikStatsRepository;
     private final MuzikGenreStatsRepository genreStatsRepository;
+    private final MafiaRoleStatsRepository roleStatsRepository;
 
     public UserStatsResponseDto getMuzikStats(Long userId) {
         UserGameStats games = gameStatsRepository.findByUserIdAndGameType(userId, RoomType.muzik).orElse(null);
@@ -54,5 +63,27 @@ public class UserStatsService {
                 musicCount,
                 UserStatsResponseDto.percent(correct, musicCount),
                 genres);
+    }
+
+    public MafiaStatsResponseDto getMafiaStats(Long userId) {
+        UserGameStats games = gameStatsRepository.findByUserIdAndGameType(userId, RoomType.mafia).orElse(null);
+        Map<Mafia_Role, MafiaRoleStats> byRole = roleStatsRepository.findByUserId(userId).stream()
+                .collect(Collectors.toMap(MafiaRoleStats::getRole, Function.identity()));
+
+        List<MafiaStatsResponseDto.RoleStat> roles = Arrays.stream(Mafia_Role.values())
+                .map(role -> {
+                    MafiaRoleStats s = byRole.get(role);
+                    int plays = s == null ? 0 : s.getPlays();
+                    int wins = s == null ? 0 : s.getWins();
+                    return new MafiaStatsResponseDto.RoleStat(role.name(), plays, wins,
+                            s == null ? 0 : s.getSurvived(), UserStatsResponseDto.percent(wins, plays));
+                })
+                .toList();
+
+        long plays = games == null ? 0 : games.getPlays();
+        long wins = games == null ? 0 : games.getWins();
+        return new MafiaStatsResponseDto(plays, wins,
+                plays == 0 ? 0.0 : UserStatsResponseDto.percent(wins, plays),
+                games == null ? 0 : games.getLeaves(), roles);
     }
 }

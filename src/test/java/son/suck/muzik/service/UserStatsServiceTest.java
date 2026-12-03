@@ -9,6 +9,8 @@ import org.springframework.boot.test.autoconfigure.orm.jpa.DataJpaTest;
 import org.springframework.context.annotation.Import;
 import son.suck.muzik.domain.*;
 import son.suck.muzik.dto.UserStatsResponseDto;
+import son.suck.muzik.dto.MafiaStatsResponseDto;
+import son.suck.muzik.repository.MafiaRoleStatsRepository;
 import son.suck.muzik.repository.MuzikGenreStatsRepository;
 import son.suck.muzik.repository.MuzikUserStatsRepository;
 import son.suck.muzik.repository.UserGameStatsRepository;
@@ -37,6 +39,8 @@ class UserStatsServiceTest {
     MuzikUserStatsRepository userStatsRepository;
     @Autowired
     MuzikGenreStatsRepository genreStatsRepository;
+    @Autowired
+    MafiaRoleStatsRepository roleStatsRepository;
 
     @Test
     @DisplayName("판수·1위 횟수·승률·최고점·정답률·장르별 정답률 (정답률 = 맞힌 곡 / 출제 곡)")
@@ -101,6 +105,43 @@ class UserStatsServiceTest {
         assertThat(stats.getAccuracy()).isNull();
         assertThat(stats.getGenres()).hasSize(1);
         assertThat(stats.getGenres().get(0).getAccuracy()).isNull();
+    }
+
+    @Test
+    @DisplayName("마피아: 판수·승수·탈주 + 직업 5개 항상 포함, 안 해본 직업은 승률 null")
+    void mafiaStats() {
+        Long userId = newUser("m");
+        gameStatsRepository.increment(userId, "mafia", 1, 0);
+        gameStatsRepository.increment(userId, "mafia", 0, 1);   // 탈주 패
+        gameStatsRepository.increment(userId, "mafia", 1, 0);
+        roleStatsRepository.increment(userId, "MAFIA", 1, 1);
+        roleStatsRepository.increment(userId, "MAFIA", 0, 0);
+        roleStatsRepository.increment(userId, "POLICE", 1, 0);
+        em.flush();
+        em.clear();
+
+        MafiaStatsResponseDto stats = service.getMafiaStats(userId);
+
+        assertThat(stats.getTotalGames()).isEqualTo(3);
+        assertThat(stats.getWinCount()).isEqualTo(2);
+        assertThat(stats.getWinRate()).isEqualTo(66.7);
+        assertThat(stats.getLeaves()).isEqualTo(1);
+        assertThat(stats.getRoles()).extracting("role", "plays", "wins", "survived", "winRate")
+                .containsExactly(
+                        org.assertj.core.groups.Tuple.tuple("MAFIA", 2, 1, 1, 50.0),
+                        org.assertj.core.groups.Tuple.tuple("POLICE", 1, 1, 0, 100.0),
+                        org.assertj.core.groups.Tuple.tuple("DOCTOR", 0, 0, 0, null),
+                        org.assertj.core.groups.Tuple.tuple("CITIZEN", 0, 0, 0, null),
+                        org.assertj.core.groups.Tuple.tuple("SOLDIER", 0, 0, 0, null));
+    }
+
+    @Test
+    @DisplayName("마피아 기록이 없어도 직업 5개가 빈 값으로 나온다")
+    void mafiaNoRecords() {
+        MafiaStatsResponseDto stats = service.getMafiaStats(newUser("m0"));
+
+        assertThat(stats.getTotalGames()).isZero();
+        assertThat(stats.getRoles()).hasSize(5).allMatch(r -> r.getPlays() == 0 && r.getWinRate() == null);
     }
 
     private Long newUser(String name) {

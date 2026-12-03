@@ -7,6 +7,7 @@ import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 import son.suck.muzik.dto.LoginRequestDto;
 import son.suck.muzik.dto.LoginResponseDto;
+import son.suck.muzik.dto.MafiaStatsResponseDto;
 import son.suck.muzik.dto.SignupRequestDto;
 import son.suck.muzik.dto.UserStatsResponseDto;
 import son.suck.muzik.service.UserService;
@@ -44,6 +45,11 @@ public class UserController {
     @GetMapping("/{userId}/stats")
     public ResponseEntity<UserStatsResponseDto> getUserStats(@PathVariable("userId") Long userId) {
         return ResponseEntity.ok(userStatsService.getMuzikStats(userId));
+    }
+
+    @GetMapping("/{userId}/mafia-stats")
+    public ResponseEntity<MafiaStatsResponseDto> getMafiaStats(@PathVariable("userId") Long userId) {
+        return ResponseEntity.ok(userStatsService.getMafiaStats(userId));
     }
 
     /**
