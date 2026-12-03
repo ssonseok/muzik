@@ -2,6 +2,7 @@
 <html lang="ko">
 <head>
     <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>내 정보 - AZIT MUZIK CLUB</title>
     <link rel="stylesheet" href="club.css">
 </head>
@@ -10,21 +11,32 @@
 <div class="mypage-card">
     <h1>USER STATS</h1>
 
-    <div class="stat-item">
-        <span>총 게임 수</span>
-        <span class="stat-value"><span id="totalGames">0</span> 판</span>
-    </div>
-    <div class="stat-item">
-        <span>승리 횟수 (1위)</span>
-        <span class="stat-value"><span id="winCount">0</span> 회</span>
-    </div>
-    <div class="stat-item">
-        <span>승률</span>
-        <span class="stat-value"><span id="winRate">0</span> %</span>
-    </div>
-    <div class="stat-item">
-        <span>최고 점수</span>
-        <span class="stat-value"><span id="maxScore">0</span> 점</span>
+    <div class="stat-section-title">🎵 노래 퀴즈</div>
+
+    <div id="muzikEmpty" class="stat-empty" hidden>아직 플레이한 기록이 없어요</div>
+
+    <div id="muzikStats">
+        <div class="stat-item">
+            <span>플레이</span>
+            <span class="stat-value"><span id="totalGames">0</span> 판</span>
+        </div>
+        <div class="stat-item">
+            <span>1위</span>
+            <span class="stat-value"><span id="winCount">0</span> 회 (<span id="winRate">0</span>%)</span>
+        </div>
+        <div class="stat-item">
+            <span>최고 점수</span>
+            <span class="stat-value"><span id="maxScore">0</span> 점</span>
+        </div>
+        <div class="stat-item">
+            <span>정답률</span>
+            <span class="stat-value" id="accuracy">-</span>
+        </div>
+        <div class="stat-meter"><div class="stat-meter-fill" id="accuracyBar" style="width: 0%"></div></div>
+        <div class="stat-sub" id="accuracyDetail"></div>
+
+        <div class="stat-section-title">장르별 정답률</div>
+        <div id="genreList"></div>
     </div>
 
     <button class="neon-btn neon-btn-pink" style="width: 100%; margin-top: 25px; padding: 12px;" onclick="location.href='lobby.html'">로비로 돌아가기</button>
