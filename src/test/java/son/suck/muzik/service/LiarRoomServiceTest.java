@@ -46,6 +46,8 @@ class LiarRoomServiceTest {
 
     @MockitoBean
     SimpMessagingTemplate messagingTemplate;
+    @MockitoBean
+    LiarGameService liarGameService;
 
     Long host;
     Long guest;
