@@ -46,6 +46,9 @@ public class LiarGameState {
     /** 추측 단계의 지목된 라이어 */
     private Long accused;
 
+    /** 예약된 단계 타이머의 버전. 단계가 바뀔 때마다 올려서, 늦게 실행된 옛 타이머는 무시한다 */
+    private long timerVersion;
+
     public LiarGameState(Long roomId, LiarMode mode, String category, String word, String foolWord,
                          Map<Long, LiarRole> roles) {
         this.roomId = roomId;
@@ -122,6 +125,10 @@ public class LiarGameState {
         this.turnIndex = -1;
         this.votes.clear();
         this.accused = null;
+    }
+
+    public long nextTimerVersion() {
+        return ++timerVersion;
     }
 
     public void nextRound() {
