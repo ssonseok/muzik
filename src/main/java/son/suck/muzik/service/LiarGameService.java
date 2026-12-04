@@ -57,6 +57,7 @@ public class LiarGameService {
     private final LiarRoomConfigRepository configRepository;
     private final LiarWordRepository wordRepository;
     private final UserActivityService userActivityService;
+    private final LiarRecordService recordService;
     private final SimpMessageSendingOperations messaging;
     private final ThreadPoolTaskScheduler scheduler;
     private final TransactionTemplate transactionTemplate;
@@ -69,7 +70,8 @@ public class LiarGameService {
 
     public LiarGameService(GameRoomRepository roomRepository, GameParticipantRepository participantRepository,
                            LiarRoomConfigRepository configRepository, LiarWordRepository wordRepository,
-                           UserActivityService userActivityService, SimpMessageSendingOperations messaging,
+                           UserActivityService userActivityService, LiarRecordService recordService,
+                           SimpMessageSendingOperations messaging,
                            ThreadPoolTaskScheduler scheduler, PlatformTransactionManager transactionManager,
                            Random liarRandom) {
         this.roomRepository = roomRepository;
@@ -77,6 +79,7 @@ public class LiarGameService {
         this.configRepository = configRepository;
         this.wordRepository = wordRepository;
         this.userActivityService = userActivityService;
+        this.recordService = recordService;
         this.messaging = messaging;
         this.scheduler = scheduler;
         this.transactionTemplate = new TransactionTemplate(transactionManager);
@@ -379,6 +382,7 @@ public class LiarGameService {
         games.remove(state.getRoomId(), state);
 
         Long roomId = state.getRoomId();
+        recordService.recordGameEnd(state, endReason);   // 탈주자 행을 지우기 전에 기록
         returnRoomToWaiting(roomId);
 
         Long liar = state.findByRole(LiarRole.LIAR);

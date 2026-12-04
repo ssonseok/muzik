@@ -45,7 +45,7 @@ import static org.mockito.Mockito.*;
 })
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
 @Import({LiarRoomService.class, LiarRoomEventListener.class, LiarGameService.class, RoomService.class,
-        UserActivityService.class, LiarGameTestSupport.SeededRandom.class})
+        UserActivityService.class, LiarRecordService.class, LiarGameTestSupport.SeededRandom.class})
 abstract class LiarGameTestSupport {
 
     @TestConfiguration
