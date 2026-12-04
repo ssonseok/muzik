@@ -59,7 +59,7 @@ public class LiarGameService {
     private final UserActivityService userActivityService;
     private final LiarRecordService recordService;
     private final SimpMessageSendingOperations messaging;
-    private final ThreadPoolTaskScheduler scheduler;
+    private final ThreadPoolTaskScheduler taskScheduler;   // 이름이 빈 이름(SchedulerConfig.taskScheduler)과 같아야 주입된다 (웹소켓 내부용 스케줄러 빈이 더 있음)
     private final TransactionTemplate transactionTemplate;
     private final Random random;
 
@@ -72,7 +72,7 @@ public class LiarGameService {
                            LiarRoomConfigRepository configRepository, LiarWordRepository wordRepository,
                            UserActivityService userActivityService, LiarRecordService recordService,
                            SimpMessageSendingOperations messaging,
-                           ThreadPoolTaskScheduler scheduler, PlatformTransactionManager transactionManager,
+                           ThreadPoolTaskScheduler taskScheduler, PlatformTransactionManager transactionManager,
                            Random liarRandom) {
         this.roomRepository = roomRepository;
         this.participantRepository = participantRepository;
@@ -81,7 +81,7 @@ public class LiarGameService {
         this.userActivityService = userActivityService;
         this.recordService = recordService;
         this.messaging = messaging;
-        this.scheduler = scheduler;
+        this.taskScheduler = taskScheduler;
         this.transactionTemplate = new TransactionTemplate(transactionManager);
         this.random = liarRandom;
     }
@@ -433,7 +433,7 @@ public class LiarGameService {
     private void schedule(LiarGameState state, Duration delay, Consumer<LiarGameState> step) {
         long version = state.nextTimerVersion();
         Long roomId = state.getRoomId();
-        ScheduledFuture<?> future = scheduler.schedule(() -> fire(roomId, version, step), Instant.now().plus(delay));
+        ScheduledFuture<?> future = taskScheduler.schedule(() -> fire(roomId, version, step), Instant.now().plus(delay));
         ScheduledFuture<?> previous = timers.put(roomId, future);
         if (previous != null) {
             previous.cancel(false);
