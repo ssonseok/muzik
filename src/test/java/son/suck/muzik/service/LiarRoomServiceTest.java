@@ -89,6 +89,47 @@ class LiarRoomServiceTest {
     }
 
     @Test
+    @DisplayName("방장이 카테고리를 정하면 방에 저장되고 목록에 보인다 (정하지 않으면 랜덤)")
+    void createWithCategory() {
+        em.persist(new LiarWord("음식", "김치찌개"));
+        em.persist(new LiarWord("음식", "된장찌개"));
+
+        LiarCreateRoomRequest withCategory = request("음식방", 5, LiarMode.NORMAL);
+        withCategory.setCategory("음식");
+        LiarRoomResponse fixed = liarRoomService.createRoom(withCategory, host);
+        LiarRoomResponse random = liarRoomService.createRoom(request("랜덤방", 5, LiarMode.NORMAL), guest);
+        nextRequest();
+
+        assertThat(fixed.getCategory()).isEqualTo("음식");
+        assertThat(fixed.getCategoryName()).isEqualTo("음식");
+        assertThat(random.getCategory()).isNull();
+        assertThat(random.getCategoryName()).isEqualTo("랜덤");
+        assertThat(liarRoomService.getRoomList()).extracting(LiarRoomResponse::getCategoryName)
+                .containsExactlyInAnyOrder("음식", "랜덤");
+        assertThat(liarRoomService.getRoom(fixed.getRoomId()).getCategory()).isEqualTo("음식");
+        assertThat(liarRoomService.getCategories()).containsExactly("음식");
+    }
+
+    @Test
+    @DisplayName("없는 카테고리, 바보 모드에서 단어가 1개뿐인 카테고리는 방을 만들 수 없다")
+    void invalidCategoryRejected() {
+        em.persist(new LiarWord("외톨이", "하나뿐"));
+
+        LiarCreateRoomRequest unknown = request("방1", 5, LiarMode.NORMAL);
+        unknown.setCategory("없는카테고리");
+        assertThatThrownBy(() -> liarRoomService.createRoom(unknown, host))
+                .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("카테고리");
+
+        LiarCreateRoomRequest tooFew = request("방2", 5, LiarMode.FOOL);
+        tooFew.setCategory("외톨이");
+        assertThatThrownBy(() -> liarRoomService.createRoom(tooFew, host)).isInstanceOf(IllegalArgumentException.class);
+
+        LiarCreateRoomRequest normalOk = request("방3", 5, LiarMode.NORMAL);
+        normalOk.setCategory("외톨이");   // 일반 모드는 단어 1개면 충분
+        assertThat(liarRoomService.createRoom(normalOk, host).getCategory()).isEqualTo("외톨이");
+    }
+
+    @Test
     @DisplayName("스파이 모드는 정원을 5명 미만으로 만들 수 없다")
     void spyModeNeedsFive() {
         assertThatThrownBy(() -> liarRoomService.createRoom(request("스파이방", 4, LiarMode.SPY), host))

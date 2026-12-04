@@ -70,6 +70,32 @@ class LiarGameFlowTest extends LiarGameTestSupport {
                 .hasMessageContaining("5명");
     }
 
+    @Test
+    @DisplayName("[카테고리] 방장이 정한 카테고리로만 진행된다 (바보 모드도 그 안에서 두 단어)")
+    void fixedCategoryIsUsed() {
+        startGame(LiarMode.FOOL, 3, "동물");
+
+        assertThat(state().getCategory()).isEqualTo("동물");
+        assertThat(List.of(state().getWord(), state().getFoolWord())).containsExactlyInAnyOrder("강아지", "고양이");
+        assertThat(users.values().stream().map(this::cardOf).map(LiarCard::category)).containsOnly("동물");
+    }
+
+    @Test
+    @DisplayName("[카테고리] 정하지 않으면 카테고리는 매 판 무작위로 뽑힌다")
+    void randomCategoryWhenNotFixed() {
+        java.util.Set<String> seen = new java.util.HashSet<>();
+        startGame(LiarMode.NORMAL, 3);
+        for (int game = 0; game < 12; game++) {
+            seen.add(state().getCategory());
+            skipToVote();
+            everyoneVotes(participantsWithRole(LiarRole.CITIZEN).get(0));   // 라이어 승리로 종료 -> 대기
+            liarGameService.start(roomId, users.get("p0"));
+            nextRequest();
+        }
+
+        assertThat(seen).as("12판 동안 두 카테고리가 모두 나온다 (시드 고정)").containsExactlyInAnyOrder("음식", "동물");
+    }
+
     // ---------------- 설명 차례·채팅 ----------------
 
     @Test

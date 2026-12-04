@@ -108,13 +108,13 @@ public class LiarGameService {
         }
 
         List<GameParticipant> players = List.copyOf(room.getParticipants());
-        LiarMode mode = configRepository.findById(roomId)
-                .map(LiarRoomConfig::getMode)
+        LiarRoomConfig config = configRepository.findById(roomId)
                 .orElseThrow(() -> new IllegalStateException("라이어 방 설정이 없습니다."));
+        LiarMode mode = config.getMode();
         room.getRoomType().validateStartPlayers(players.size());
         mode.validatePlayers(players.size());
 
-        LiarGameState state = deal(roomId, mode, players);
+        LiarGameState state = deal(roomId, mode, config.getCategory(), players);
         if (games.putIfAbsent(roomId, state) != null) {   // 시작 버튼 연타
             throw new IllegalStateException("이미 게임이 진행 중입니다.");
         }
@@ -130,14 +130,15 @@ public class LiarGameService {
         }
     }
 
-    /** 제시어 뽑기 + 역할 배정 */
-    private LiarGameState deal(Long roomId, LiarMode mode, List<GameParticipant> players) {
-        List<String> categories = wordRepository.findCategories();
-        if (categories.isEmpty()) {
-            throw new IllegalStateException("등록된 제시어가 없습니다.");
-        }
-        String category = categories.get(random.nextInt(categories.size()));
+    /**
+     * 제시어 뽑기 + 역할 배정. 방장이 카테고리를 정했으면(fixedCategory) 그 안에서, 아니면 카테고리부터 무작위로 뽑는다.
+     */
+    private LiarGameState deal(Long roomId, LiarMode mode, String fixedCategory, List<GameParticipant> players) {
+        String category = fixedCategory != null ? fixedCategory : randomCategory();
         List<LiarWord> words = new ArrayList<>(wordRepository.findByCategory(category));
+        if (words.size() < (mode.needsFoolWord() ? 2 : 1)) {
+            throw new IllegalStateException("[" + category + "] 카테고리에 제시어가 부족합니다.");
+        }
         Collections.shuffle(words, random);
         String word = words.get(0).getWord();
         String foolWord = mode.needsFoolWord() ? words.get(1).getWord() : null;
@@ -152,6 +153,14 @@ public class LiarGameService {
         LiarGameState state = new LiarGameState(roomId, mode, category, word, foolWord, roleByParticipant);
         players.forEach(p -> state.addPlayer(p.getId(), p.getUser().getId(), p.getUser().getNickname()));
         return state;
+    }
+
+    private String randomCategory() {
+        List<String> categories = wordRepository.findCategories();
+        if (categories.isEmpty()) {
+            throw new IllegalStateException("등록된 제시어가 없습니다.");
+        }
+        return categories.get(random.nextInt(categories.size()));
     }
 
     /** 각자의 카드는 개인 큐로만 보낸다 (방 채널에는 역할·제시어를 절대 싣지 않는다) */

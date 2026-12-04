@@ -19,4 +19,7 @@ public class LiarCreateRoomRequest {
 
     @NotNull(message = "모드를 선택하세요.")
     private LiarMode mode;
+
+    /** 제시어 카테고리 (비우면 매 판 무작위) */
+    private String category;
 }

@@ -23,8 +23,13 @@ public class LiarRoomConfig {
     @Column(nullable = false, length = 20)
     private LiarMode mode;
 
-    public LiarRoomConfig(Long roomId, LiarMode mode) {
+    /** 방장이 정한 제시어 카테고리. null 이면 매 판 무작위 */
+    @Column(length = 30)
+    private String category;
+
+    public LiarRoomConfig(Long roomId, LiarMode mode, String category) {
         this.roomId = roomId;
         this.mode = mode;
+        this.category = category;
     }
 }

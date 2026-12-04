@@ -45,6 +45,11 @@ public class LiarRoomController {
         return ResponseEntity.ok().build();
     }
 
+    @GetMapping("/categories")
+    public ResponseEntity<List<String>> getCategories() {
+        return ResponseEntity.ok(liarRoomService.getCategories());
+    }
+
     @GetMapping("/{roomId}")
     public ResponseEntity<LiarRoomResponse> getRoom(@PathVariable Long roomId) {
         return ResponseEntity.ok(liarRoomService.getRoom(roomId));

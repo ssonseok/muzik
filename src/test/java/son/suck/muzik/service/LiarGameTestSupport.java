@@ -33,7 +33,7 @@ import static org.mockito.Mockito.*;
 /**
  * 라이어 게임 시나리오 테스트 공통 준비.
  * 실제 JPA(H2) + 실제 방·게임 서비스로 진행하고, 단계 타이머만 가짜로 바꿔 예약된 작업을 직접 실행한다.
- * 제시어는 "음식: 김치찌개, 된장찌개" 두 개만 넣어 둔다 (바보 모드는 둘 중 다른 하나를 받는다).
+ * 제시어는 카테고리 두 개(음식: 김치찌개·된장찌개, 동물: 강아지·고양이)만 넣어 둔다 (바보 모드는 같은 카테고리의 다른 단어를 받는다).
  */
 @DataJpaTest(properties = {
         "spring.datasource.url=jdbc:h2:mem:liargame;MODE=MariaDB;DATABASE_TO_LOWER=TRUE;NON_KEYWORDS=USER,VALUE",
@@ -82,10 +82,17 @@ abstract class LiarGameTestSupport {
 
         em.persist(new LiarWord("음식", "김치찌개"));
         em.persist(new LiarWord("음식", "된장찌개"));
+        em.persist(new LiarWord("동물", "강아지"));
+        em.persist(new LiarWord("동물", "고양이"));
     }
 
     /** players 명이 모드 방에 모여 시작까지 (p0 이 방장) */
     void startGame(LiarMode mode, int players) {
+        startGame(mode, players, null);
+    }
+
+    /** category 가 null 이면 매 판 무작위 */
+    void startGame(LiarMode mode, int players, String category) {
         for (int i = 0; i < players; i++) {
             users.put("p" + i, newUser("p" + i));
         }
@@ -93,6 +100,7 @@ abstract class LiarGameTestSupport {
         request.setRoomName("qa");
         request.setMaxPlayers(8);
         request.setMode(mode);
+        request.setCategory(category);
         roomId = liarRoomService.createRoom(request, users.get("p0")).getRoomId();
         users.values().stream().skip(1).forEach(id -> liarRoomService.joinRoom(roomId, id));
         nextRequest();
