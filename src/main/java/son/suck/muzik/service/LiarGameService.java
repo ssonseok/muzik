@@ -52,9 +52,6 @@ public class LiarGameService {
     static final int MAX_CHAT_LENGTH = 200;
     static final int MAX_CHATS_PER_SECOND = 5;
 
-    static final String WINNER_LIAR = "LIAR";
-    static final String WINNER_CITIZEN = "CITIZEN";
-
     private final GameRoomRepository roomRepository;
     private final GameParticipantRepository participantRepository;
     private final LiarRoomConfigRepository configRepository;
@@ -219,7 +216,7 @@ public class LiarGameService {
         String accusedName = accused == null ? null : state.nicknameOf(accused);
 
         switch (outcome) {
-            case LIAR_TEAM_WINS -> endGame(state, WINNER_LIAR, accused == null
+            case LIAR_TEAM_WINS -> endGame(state, accused == null ? LiarEndReason.TIE : LiarEndReason.CITIZEN_ACCUSED, accused == null
                     ? "표가 갈려 아무도 지목되지 않았어요."
                     : accusedName + "님은 라이어가 아니었어요!");
             case LIAR_GUESS -> startGuess(state, accused);
@@ -235,7 +232,7 @@ public class LiarGameService {
         messaging.convertAndSendToUser(String.valueOf(state.userOf(liar)), "/queue/liar-notice",
                 Map.of("type", "GUESS_CHANCE", "message", "당신이 " + who + "였습니다! 시민들의 제시어를 맞혀 보세요."));
         enterPhase(state, LiarPhase.GUESS, GUESS_TIME);
-        schedule(state, GUESS_TIME, s -> endGame(s, WINNER_CITIZEN, "라이어가 시간 안에 제시어를 맞히지 못했어요."));
+        schedule(state, GUESS_TIME, s -> endGame(s, LiarEndReason.GUESS_TIMEOUT, "라이어가 시간 안에 제시어를 맞히지 못했어요."));
     }
 
     @Transactional
@@ -249,9 +246,9 @@ public class LiarGameService {
             String name = state.nicknameOf(participantId);
             chat(roomId, LiarChatMessage.system("🗣 " + name + "님의 추측: " + guess));
             if (state.isCorrectGuess(guess)) {
-                endGame(state, WINNER_LIAR, name + "님이 제시어를 맞혔어요!");
+                endGame(state, LiarEndReason.LIAR_GUESSED, name + "님이 제시어를 맞혔어요!");
             } else {
-                endGame(state, WINNER_CITIZEN, name + "님이 제시어를 맞히지 못했어요.");
+                endGame(state, LiarEndReason.LIAR_GUESS_WRONG, name + "님이 제시어를 맞히지 못했어요.");
             }
         }
     }
@@ -342,7 +339,7 @@ public class LiarGameService {
             state.markLeft(participantId);
 
             if (state.roleOf(participantId) == LiarRole.LIAR) {
-                endGame(state, WINNER_CITIZEN, state.nicknameOf(participantId) + "님(라이어)이 게임을 나갔어요.");
+                endGame(state, LiarEndReason.LIAR_LEFT, state.nicknameOf(participantId) + "님(라이어)이 게임을 나갔어요.");
                 return;
             }
             if (endIfTooFew(state)) {
@@ -358,7 +355,7 @@ public class LiarGameService {
 
     private boolean endIfTooFew(LiarGameState state) {
         if (state.activeParticipants().size() < RoomType.liar.getMinPlayers()) {
-            endGame(state, WINNER_LIAR, "남은 인원이 부족해 라이어 편이 이겼어요.");
+            endGame(state, LiarEndReason.TOO_FEW_PLAYERS, "남은 인원이 부족해 라이어 편이 이겼어요.");
             return true;
         }
         return false;
@@ -372,7 +369,7 @@ public class LiarGameService {
      * 게임 종료: 공개 방송 + 방을 바로 대기 상태로 (마피아처럼 END 에 머물지 않으므로 인원이 줄어도 방이 막히지 않는다)
      * + 탈주자 행 정리 + 참가자 상태 '방 안'으로.
      */
-    private void endGame(LiarGameState state, String winner, String reason) {
+    private void endGame(LiarGameState state, LiarEndReason endReason, String reason) {
         if (state.getPhase() == LiarPhase.END) {
             return;
         }
@@ -386,10 +383,10 @@ public class LiarGameService {
 
         Long liar = state.findByRole(LiarRole.LIAR);
         Long spy = state.findByRole(LiarRole.SPY);
-        sendToRoom(roomId, new LiarGameEndMessage("GAME_END", winner, reason, state.getMode(),
+        sendToRoom(roomId, new LiarGameEndMessage("GAME_END", endReason.winner().name(), reason, state.getMode(),
                 state.getCategory(), state.getWord(), state.getFoolWord(),
                 state.nicknameOf(liar), spy == null ? null : state.nicknameOf(spy)));
-        chat(roomId, LiarChatMessage.system((WINNER_LIAR.equals(winner) ? "😈 라이어 편 승리! " : "🎉 시민 승리! ") + reason));
+        chat(roomId, LiarChatMessage.system((endReason.winner() == LiarTeam.LIAR ? "😈 라이어 편 승리! " : "🎉 시민 승리! ") + reason));
     }
 
     /** 방을 대기 상태로 + 탈주자 행 정리(orphanRemoval) + 남은 사람 상태 '방 안' */
