@@ -1,0 +1,319 @@
+/* =========================================================
+   내 정보·친구 관리 공통 배치 (테마는 theme-*.css 가 아래 변수를 정한다)
+   색·글꼴·모서리·그림자 = 변수 / 배치·탭·막대 = 여기
+   ========================================================= */
+
+* {
+    box-sizing: border-box;
+}
+
+body.tp-body {
+    margin: 0;
+    min-height: 100vh;
+    color: var(--text);
+    background: var(--bg);
+    font-family: var(--font);
+}
+
+.tp-header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 14px 28px;
+    background: var(--header-bg);
+    border-bottom: var(--header-border);
+}
+
+.tp-logo {
+    font-size: 24px;
+    font-weight: 900;
+    color: var(--logo-color);
+    text-shadow: var(--logo-shadow);
+}
+
+.tp-logo small {
+    margin-left: 6px;
+    font-size: 16px;
+    color: var(--muted);
+    text-shadow: none;
+}
+
+.tp-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+    font-size: 14px;
+    color: var(--muted);
+}
+
+.tp-container {
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+    max-width: 720px;
+    margin: 28px auto;
+    padding: 0 16px;
+}
+
+.tp-container.wide {
+    max-width: 1000px;
+}
+
+.tp-card {
+    padding: 20px 24px;
+    color: var(--text);
+    background: var(--card-bg);
+    border: var(--card-border);
+    border-radius: var(--card-radius);
+    box-shadow: var(--card-shadow);
+}
+
+.tp-card-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin-bottom: 14px;
+}
+
+.tp-card-title {
+    margin: 0;
+    font-size: 19px;
+    font-weight: 700;
+    color: var(--title-color);
+}
+
+/* 버튼·입력 */
+
+.tp-btn {
+    padding: 8px 16px;
+    font-family: inherit;
+    font-size: 14px;
+    font-weight: 700;
+    color: var(--btn-text);
+    background: var(--btn-bg);
+    border: var(--btn-border);
+    border-radius: var(--btn-radius);
+    box-shadow: var(--btn-shadow);
+    cursor: pointer;
+    transition: transform 0.1s, box-shadow 0.1s, filter 0.15s, background 0.15s;
+}
+
+.tp-btn:hover {
+    filter: brightness(1.12);
+}
+
+.tp-btn.primary {
+    color: var(--primary-text);
+    background: var(--primary-bg);
+    border: var(--primary-border, var(--btn-border));
+    box-shadow: var(--primary-shadow, var(--btn-shadow));
+}
+
+.tp-btn.small {
+    padding: 4px 12px;
+    font-size: 12px;
+}
+
+.tp-input {
+    width: 100%;
+    padding: 10px 14px;
+    font-family: inherit;
+    font-size: 15px;
+    color: var(--text);
+    background: var(--input-bg);
+    border: var(--input-border);
+    border-radius: var(--btn-radius);
+    outline: none;
+}
+
+.tp-input:focus {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px var(--focus-ring);
+}
+
+.tp-row {
+    display: flex;
+    gap: 10px;
+}
+
+.tp-row > .tp-input {
+    flex: 1;
+}
+
+/* 표 */
+
+.tp-table {
+    width: 100%;
+    border-collapse: collapse;
+}
+
+.tp-table th {
+    padding: 10px;
+    font-size: 14px;
+    text-align: left;
+    color: var(--muted);
+    border-bottom: var(--line);
+}
+
+.tp-table td {
+    padding: 12px 10px;
+    font-size: 15px;
+    border-bottom: var(--line);
+}
+
+.tp-table .right {
+    text-align: right;
+}
+
+.tp-table .empty {
+    text-align: center;
+    color: var(--muted);
+}
+
+/* 탭 (노래 퀴즈 / 마피아 / 라이어) */
+
+.tp-tabs {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-bottom: 18px;
+}
+
+.tp-tab {
+    flex: 1;
+    min-width: 90px;
+    padding: 9px 12px;
+    font-family: inherit;
+    font-size: 15px;
+    font-weight: 700;
+    color: var(--muted);
+    background: var(--tab-bg);
+    border: var(--tab-border);
+    border-radius: var(--btn-radius);
+    cursor: pointer;
+    transition: transform 0.1s, background 0.15s, color 0.15s;
+}
+
+.tp-tab:hover {
+    color: var(--text);
+}
+
+.tp-tab.active {
+    color: var(--tab-active-text);
+    background: var(--tab-active-bg);
+    border: var(--tab-active-border, var(--tab-border));
+    box-shadow: var(--tab-active-shadow, none);
+}
+
+.tp-panel[hidden] {
+    display: none;
+}
+
+/* 통계 (mypage.js 가 만드는 요소) */
+
+.stat-section-title {
+    margin: 22px 0 6px;
+    font-size: 13px;
+    letter-spacing: 1px;
+    color: var(--muted);
+}
+
+.stat-section-title:first-child {
+    margin-top: 0;
+}
+
+.stat-empty {
+    padding: 22px 0;
+    text-align: center;
+    font-size: 14px;
+    color: var(--muted);
+}
+
+.stat-item {
+    display: flex;
+    justify-content: space-between;
+    padding: 11px 0;
+    font-size: 15px;
+    border-bottom: var(--line);
+}
+
+.stat-item:last-of-type {
+    border-bottom: none;
+}
+
+.stat-value {
+    font-weight: bold;
+    color: var(--value);
+    text-shadow: var(--value-shadow, none);
+}
+
+.stat-meter {
+    height: 9px;
+    margin: 6px 0 4px;
+    overflow: hidden;
+    background: var(--meter-track);
+    border: var(--meter-border, none);
+    border-radius: 999px;
+}
+
+.stat-meter-fill {
+    height: 100%;
+    background: var(--meter-fill);
+    border-radius: 999px;
+}
+
+.stat-sub {
+    font-size: 12px;
+    text-align: right;
+    color: var(--muted);
+}
+
+.genre-row {
+    margin: 10px 0;
+    font-size: 14px;
+}
+
+.genre-row-head {
+    display: flex;
+    justify-content: space-between;
+}
+
+.mode-block + .mode-block {
+    margin-top: 6px;
+}
+
+/* 친구 상태 점 */
+
+.status-dot {
+    display: inline-block;
+    width: 11px;
+    height: 11px;
+    margin-right: 8px;
+    border-radius: 50%;
+    background: var(--muted);
+}
+
+.status-dot.ONLINE { background: #4ade80; }
+.status-dot.IN_ROOM { background: #facc15; }
+.status-dot.PLAYING { background: #f87171; }
+.status-dot.OFFLINE { background: #8a8a9a; }
+
+@media (max-width: 600px) {
+    .tp-header {
+        padding: 12px 16px;
+    }
+
+    .tp-card {
+        padding: 16px;
+    }
+}
+
+/* 모드 묶음 제목은 위 줄과 간격을 둔다 (첫 번째 자식 규칙보다 뒤에 둔다) */
+.mode-block > .stat-section-title {
+    margin-top: 20px;
+}

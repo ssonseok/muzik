@@ -1,0 +1,52 @@
+/* 내 정보·친구 관리: 노래 퀴즈(AZIT MUZIK) 테마 - 네온 (기존 모양 유지, 나중에 이 파일만 고치면 된다) */
+@import url('https://cdn.jsdelivr.net/gh/orioncactus/pretendard/dist/web/static/pretendard.css');
+
+:root {
+    --font: 'Pretendard', sans-serif;
+    --text: #ffffff;
+    --muted: #8a8a9e;
+    --bg: radial-gradient(circle at 10% 10%, rgba(255, 0, 127, 0.15) 0%, transparent 40%),
+          radial-gradient(circle at 90% 90%, rgba(0, 242, 254, 0.15) 0%, transparent 40%),
+          #0b0b12;
+    --accent: #ff007f;
+    --focus-ring: rgba(255, 0, 127, 0.3);
+
+    --header-bg: rgba(18, 18, 29, 0.8);
+    --header-border: 1px solid rgba(255, 255, 255, 0.1);
+    --logo-color: #ff007f;
+    --logo-shadow: 0 0 15px rgba(255, 0, 127, 0.5);
+    --title-color: #ffffff;
+
+    --card-bg: rgba(25, 25, 35, 0.8);
+    --card-border: 1px solid rgba(255, 0, 127, 0.4);
+    --card-radius: 12px;
+    --card-shadow: 0 0 20px rgba(255, 0, 127, 0.2);
+
+    --btn-bg: rgba(255, 255, 255, 0.05);
+    --btn-text: #aaaaaa;
+    --btn-border: 1px solid rgba(255, 255, 255, 0.1);
+    --btn-radius: 8px;
+    --btn-shadow: none;
+    --primary-bg: #ff007f;
+    --primary-text: #ffffff;
+    --primary-border: 1px solid transparent;
+    --primary-shadow: 0 0 15px rgba(255, 0, 127, 0.4);
+
+    --input-bg: rgba(255, 255, 255, 0.05);
+    --input-border: 1px solid rgba(255, 255, 255, 0.15);
+    --line: 1px solid rgba(255, 255, 255, 0.08);
+
+    --tab-bg: rgba(255, 255, 255, 0.04);
+    --tab-border: 1px solid rgba(255, 255, 255, 0.1);
+    --tab-active-bg: rgba(255, 0, 127, 0.18);
+    --tab-active-text: #ffffff;
+    --tab-active-border: 1px solid #ff007f;
+    --tab-active-shadow: 0 0 12px rgba(255, 0, 127, 0.35);
+
+    --value: #00ff88;
+    --value-shadow: 0 0 8px rgba(0, 255, 136, 0.4);
+    --meter-track: rgba(255, 255, 255, 0.08);
+    --meter-fill: linear-gradient(90deg, #00ff88, #00c8ff);
+}
+
+.tp-btn:hover { transform: translateY(-1px); }

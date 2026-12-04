@@ -1,0 +1,49 @@
+/* 내 정보·친구 관리: 마피아 테마 - 어둡고 차분한 세리프 (마피아 로비 색. 나중에 이 파일만 고치면 된다) */
+
+:root {
+    --font: Georgia, 'Times New Roman', serif;
+    --text: #d6d0c5;
+    --muted: #8f8577;
+    --bg: radial-gradient(circle at 50% 20%, rgba(90, 20, 20, 0.18), transparent 45%),
+          linear-gradient(135deg, #0b0b0b 0%, #151515 50%, #090909 100%);
+    --accent: #8f3b3b;
+    --focus-ring: rgba(143, 59, 59, 0.35);
+
+    --header-bg: rgba(8, 8, 8, 0.96);
+    --header-border: 1px solid #4a3b32;
+    --logo-color: #c8b9a3;
+    --logo-shadow: 2px 2px 4px #000;
+    --title-color: #c8b9a3;
+
+    --card-bg: rgba(18, 16, 14, 0.9);
+    --card-border: 1px solid #4a3b32;
+    --card-radius: 4px;
+    --card-shadow: 0 4px 20px rgba(0, 0, 0, 0.6);
+
+    --btn-bg: #1a1714;
+    --btn-text: #c8b9a3;
+    --btn-border: 1px solid #4a3b32;
+    --btn-radius: 3px;
+    --btn-shadow: none;
+    --primary-bg: #6e1f1f;
+    --primary-text: #f1e6d4;
+    --primary-border: 1px solid #8f3b3b;
+
+    --input-bg: #0f0d0b;
+    --input-border: 1px solid #4a3b32;
+    --line: 1px solid #2c2520;
+
+    --tab-bg: #14110f;
+    --tab-border: 1px solid #3a2f28;
+    --tab-active-bg: #3a1616;
+    --tab-active-text: #f1e6d4;
+    --tab-active-border: 1px solid #8f3b3b;
+
+    --value: #c8b9a3;
+    --meter-track: #26201b;
+    --meter-fill: linear-gradient(90deg, #6e1f1f, #b0553f);
+}
+
+.tp-logo {
+    letter-spacing: 4px;
+}
