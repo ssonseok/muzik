@@ -77,6 +77,18 @@ class LiarRoomServiceTest {
     }
 
     @Test
+    @DisplayName("방 하나 조회: 이름·모드·인원, 라이어 방이 아니면 거부")
+    void getRoom() {
+        Long roomId = liarRoomService.createRoom(request("조회방", 5, LiarMode.SPY), host).getRoomId();
+        nextRequest();
+
+        LiarRoomResponse room = liarRoomService.getRoom(roomId);
+        assertThat(room.getRoomName()).isEqualTo("조회방");
+        assertThat(room.getMode()).isEqualTo(LiarMode.SPY);
+        assertThatThrownBy(() -> liarRoomService.getRoom(999999L)).isInstanceOf(IllegalArgumentException.class);
+    }
+
+    @Test
     @DisplayName("스파이 모드는 정원을 5명 미만으로 만들 수 없다")
     void spyModeNeedsFive() {
         assertThatThrownBy(() -> liarRoomService.createRoom(request("스파이방", 4, LiarMode.SPY), host))

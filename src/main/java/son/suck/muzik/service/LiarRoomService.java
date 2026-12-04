@@ -8,6 +8,7 @@ import son.suck.muzik.dto.LiarCreateRoomRequest;
 import son.suck.muzik.dto.LiarParticipantResponse;
 import son.suck.muzik.dto.LiarRoomResponse;
 import son.suck.muzik.repository.GameParticipantRepository;
+import son.suck.muzik.repository.GameRoomRepository;
 import son.suck.muzik.repository.LiarRoomConfigRepository;
 
 import java.util.List;
@@ -27,6 +28,7 @@ public class LiarRoomService {
     private final RoomService roomService;
     private final LiarRoomConfigRepository configRepository;
     private final GameParticipantRepository participantRepository;
+    private final GameRoomRepository roomRepository;
 
     @Transactional
     public LiarRoomResponse createRoom(LiarCreateRoomRequest request, Long hostUserId) {
@@ -66,6 +68,14 @@ public class LiarRoomService {
     @Transactional
     public void leaveRoom(Long roomId, Long userId) {
         roomService.leave(roomId, userId);
+    }
+
+    /** 방 화면용: 방 이름·모드·현재 인원 */
+    public LiarRoomResponse getRoom(Long roomId) {
+        GameRoom room = roomRepository.findById(roomId)
+                .filter(r -> r.getRoomType() == RoomType.liar)
+                .orElseThrow(() -> new IllegalArgumentException("존재하지 않는 라이어 방입니다. ID: " + roomId));
+        return new LiarRoomResponse(room, getMode(roomId));
     }
 
     public LiarMode getMode(Long roomId) {
