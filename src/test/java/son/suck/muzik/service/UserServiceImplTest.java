@@ -12,7 +12,6 @@ import son.suck.muzik.domain.UserStatus;
 import son.suck.muzik.domain.Users;
 import son.suck.muzik.dto.LoginRequestDto;
 import son.suck.muzik.dto.SignupRequestDto;
-import son.suck.muzik.repository.GameHistoryResultRepository;
 import son.suck.muzik.repository.UserStatusRepository;
 import son.suck.muzik.repository.UsersRepository;
 
@@ -43,7 +42,6 @@ class UserServiceImplTest {
         passwordEncoder = new BCryptPasswordEncoder();
         userService = new UserServiceImpl(
                 usersRepository,
-                mock(GameHistoryResultRepository.class),
                 jwtTokenProvider,
                 mock(UserStatusRepository.class),
                 passwordEncoder

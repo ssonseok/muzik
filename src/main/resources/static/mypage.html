@@ -2,32 +2,101 @@
 <html lang="ko">
 <head>
     <meta charset="UTF-8">
-    <title>내 정보 - AZIT MUZIK CLUB</title>
-    <link rel="stylesheet" href="club.css">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>내 정보</title>
+    <link rel="stylesheet" href="pageBase.css">
+    <!-- 테마는 ?from= 으로 정해진다 (pageBase.css 다음에 로드) -->
+    <script src="js/common/pageTheme.js"></script>
 </head>
-<body class="mypage-body">
+<body class="tp-body">
 
-<div class="mypage-card">
-    <h1>USER STATS</h1>
+<header class="tp-header">
+    <div class="tp-logo"><span id="logoTitle"></span> <small>| 내 정보</small></div>
+    <div class="tp-bar">
+        <span id="myInfo"></span>
+        <button type="button" class="tp-btn" id="backBtn">로비로 돌아가기</button>
+    </div>
+</header>
 
-    <div class="stat-item">
-        <span>총 게임 수</span>
-        <span class="stat-value"><span id="totalGames">0</span> 판</span>
-    </div>
-    <div class="stat-item">
-        <span>승리 횟수 (1위)</span>
-        <span class="stat-value"><span id="winCount">0</span> 회</span>
-    </div>
-    <div class="stat-item">
-        <span>승률</span>
-        <span class="stat-value"><span id="winRate">0</span> %</span>
-    </div>
-    <div class="stat-item">
-        <span>최고 점수</span>
-        <span class="stat-value"><span id="maxScore">0</span> 점</span>
-    </div>
+<div class="tp-container">
+    <div class="tp-card">
+        <div class="tp-tabs" id="statTabs" role="tablist">
+            <button type="button" class="tp-tab" role="tab" data-tab="muzik">🎵 노래 퀴즈</button>
+            <button type="button" class="tp-tab" role="tab" data-tab="mafia">🕵️ 마피아</button>
+            <button type="button" class="tp-tab" role="tab" data-tab="liar">🎭 라이어</button>
+        </div>
 
-    <button class="neon-btn neon-btn-pink" style="width: 100%; margin-top: 25px; padding: 12px;" onclick="location.href='lobby.html'">로비로 돌아가기</button>
+        <!-- 노래 퀴즈 -->
+        <section class="tp-panel" id="panel-muzik" hidden>
+            <div id="muzikEmpty" class="stat-empty">불러오는 중...</div>
+            <div id="muzikStats" hidden>
+                <div class="stat-item">
+                    <span>플레이</span>
+                    <span class="stat-value"><span id="totalGames">0</span> 판</span>
+                </div>
+                <div class="stat-item">
+                    <span>1위</span>
+                    <span class="stat-value"><span id="winCount">0</span> 회 (<span id="winRate">0</span>%)</span>
+                </div>
+                <div class="stat-item">
+                    <span>최고 점수</span>
+                    <span class="stat-value"><span id="maxScore">0</span> 점</span>
+                </div>
+                <div class="stat-item">
+                    <span>정답률</span>
+                    <span class="stat-value" id="accuracy">-</span>
+                </div>
+                <div class="stat-meter"><div class="stat-meter-fill" id="accuracyBar" style="width: 0%"></div></div>
+                <div class="stat-sub" id="accuracyDetail"></div>
+
+                <div class="stat-section-title">장르별 정답률</div>
+                <div id="genreList"></div>
+            </div>
+        </section>
+
+        <!-- 마피아 -->
+        <section class="tp-panel" id="panel-mafia" hidden>
+            <div id="mafiaEmpty" class="stat-empty">불러오는 중...</div>
+            <div id="mafiaStats" hidden>
+                <div class="stat-item">
+                    <span>플레이</span>
+                    <span class="stat-value"><span id="mafiaTotalGames">0</span> 판</span>
+                </div>
+                <div class="stat-item">
+                    <span>승리</span>
+                    <span class="stat-value"><span id="mafiaWinCount">0</span> 회 (<span id="mafiaWinRate">0</span>%)</span>
+                </div>
+                <div class="stat-item">
+                    <span>탈주</span>
+                    <span class="stat-value"><span id="mafiaLeaves">0</span> 회</span>
+                </div>
+
+                <div class="stat-section-title">직업별 승률</div>
+                <div id="roleList"></div>
+            </div>
+        </section>
+
+        <!-- 라이어 -->
+        <section class="tp-panel" id="panel-liar" hidden>
+            <div id="liarEmpty" class="stat-empty">불러오는 중...</div>
+            <div id="liarStats" hidden>
+                <div class="stat-item">
+                    <span>플레이</span>
+                    <span class="stat-value"><span id="liarTotalGames">0</span> 판</span>
+                </div>
+                <div class="stat-item">
+                    <span>승리</span>
+                    <span class="stat-value"><span id="liarWinCount">0</span> 회 (<span id="liarWinRate">0</span>%)</span>
+                </div>
+                <div class="stat-item">
+                    <span>탈주</span>
+                    <span class="stat-value"><span id="liarLeaves">0</span> 회</span>
+                </div>
+
+                <div id="liarModeList"></div>
+            </div>
+        </section>
+    </div>
 </div>
 
 <script src="js/common/config.js"></script>

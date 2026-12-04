@@ -2,59 +2,66 @@
 <html lang="ko">
 <head>
     <meta charset="UTF-8">
-    <title>AZIT MUZIK - 친구 관리</title>
-    <link rel="stylesheet" href="club.css">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>친구 관리</title>
+    <link rel="stylesheet" href="pageBase.css">
+    <!-- 테마는 ?from= 으로 정해진다 (pageBase.css 다음에 로드) -->
+    <script src="js/common/pageTheme.js"></script>
 </head>
-<body>
+<body class="tp-body">
 
-<header class="club-header">
-    <div class="brand-logo">AZIT MUZIK <span style="color: #00F2FE; font-size: 18px;">| 친구 관리</span></div>
-    <span id="myInfo" style="color: white; font-size: 14px; margin-left: 15px;"></span>
-    <button class="neon-btn neon-btn-dark" id="backLobbyBtn">로비로 돌아가기</button>
+<header class="tp-header">
+    <div class="tp-logo"><span id="logoTitle"></span> <small>| 친구 관리</small></div>
+    <div class="tp-bar">
+        <span id="myInfo"></span>
+        <button type="button" class="tp-btn" id="backLobbyBtn">로비로 돌아가기</button>
+    </div>
 </header>
 
-<div style="max-width: 1000px; margin: 30px auto; padding: 0 20px; display: flex; flex-direction: column; gap: 20px;">
+<div class="tp-container wide">
 
-    <div class="card-panel" style="padding: 20px;">
-        <div class="section-title" style="margin-bottom: 15px;">➕ 새로운 친구 요청 보내기</div>
-        <div style="display: flex; gap: 10px;">
-            <input type="text" id="targetNickname" class="chat-input" placeholder="상대방 닉네임을 입력하세요..." style="flex: 1;">
-            <button class="neon-btn neon-btn-pink" onclick="sendFriendRequest()">요청 보내기</button>
+    <div class="tp-card">
+        <div class="tp-card-head">
+            <h2 class="tp-card-title">➕ 새로운 친구 요청 보내기</h2>
         </div>
+        <form class="tp-row" id="requestForm">
+            <input type="text" id="targetNickname" class="tp-input" placeholder="상대방 닉네임을 입력하세요..." autocomplete="off">
+            <button type="submit" class="tp-btn primary">요청 보내기</button>
+        </form>
     </div>
 
-    <div class="card-panel" style="padding: 20px;">
-        <div class="card-header">
-            <span class="card-title">받은 친구 요청 목록</span>
-            <button class="neon-btn neon-btn-dark" onclick="fetchReceivedRequests()" style="padding: 4px 10px; font-size: 12px;">🔄 새로고침</button>
+    <div class="tp-card">
+        <div class="tp-card-head">
+            <h2 class="tp-card-title">받은 친구 요청 목록</h2>
+            <button type="button" class="tp-btn small" id="refreshRequestsBtn">🔄 새로고침</button>
         </div>
-        <table class="club-table">
+        <table class="tp-table">
             <thead>
             <tr>
                 <th>보낸 사람</th>
-                <th style="text-align: right;">수락 처리</th>
+                <th class="right">수락 처리</th>
             </tr>
             </thead>
             <tbody id="receivedRequestTable">
-            <tr><td colspan="2" style="text-align: center; color: #888;">불러오는 중...</td></tr>
+            <tr><td colspan="2" class="empty">불러오는 중...</td></tr>
             </tbody>
         </table>
     </div>
 
-    <div class="card-panel" style="padding: 20px;">
-        <div class="card-header">
-            <span class="card-title">등록된 친구 목록</span>
-            <button class="neon-btn neon-btn-dark" onclick="fetchFriendList()" style="padding: 4px 10px; font-size: 12px;">🔄 새로고침</button>
+    <div class="tp-card">
+        <div class="tp-card-head">
+            <h2 class="tp-card-title">등록된 친구 목록</h2>
+            <button type="button" class="tp-btn small" id="refreshFriendsBtn">🔄 새로고침</button>
         </div>
-        <table class="club-table">
+        <table class="tp-table">
             <thead>
             <tr>
                 <th>닉네임</th>
-                <th style="text-align: right;">현재 상태</th>
+                <th class="right">현재 상태</th>
             </tr>
             </thead>
             <tbody id="friendListTable">
-            <tr><td colspan="2" style="text-align: center; color: #888;">불러오는 중...</td></tr>
+            <tr><td colspan="2" class="empty">불러오는 중...</td></tr>
             </tbody>
         </table>
     </div>

@@ -19,6 +19,7 @@ import son.suck.muzik.service.FriendService;
 import son.suck.muzik.service.GameRoomService;
 import son.suck.muzik.service.MafiaPlayService;
 import son.suck.muzik.service.UserService;
+import son.suck.muzik.service.UserStatsService;
 import son.suck.muzik.support.TestTokens;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -58,6 +59,8 @@ class ApiAuthenticationTest {
     FriendService friendService;
     @MockitoBean
     UserService userService;
+    @MockitoBean
+    UserStatsService userStatsService;
     @MockitoBean
     MafiaPlayService mafiaPlayService;
 

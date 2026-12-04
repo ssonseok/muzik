@@ -11,7 +11,7 @@ package son.suck.muzik.domain;
 public enum RoomType {
     muzik(1, 8, false),
     mafia(4, 12, true),
-    liar(3, 8, true); // 서버 구현 전 (현재 liarGame.html 은 로그인 없는 미니 페이지)
+    liar(3, 8, true); // 모드별 최소 인원(스파이 5명)은 LiarMode 가 추가로 검사
 
     private final int minPlayers;
     private final int maxPlayers;

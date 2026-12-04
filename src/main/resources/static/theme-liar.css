@@ -1,0 +1,80 @@
+/* 내 정보·친구 관리: 라이어 테마 - 장난감 (liar.css 와 같은 팔레트. 나중에 이 파일만 고치면 된다) */
+@import url('https://fonts.googleapis.com/css2?family=Jua&display=swap');
+
+:root {
+    --ink: #2b2d42;
+    --font: 'Jua', 'Cooper Black', 'Arial Rounded MT Bold', 'Malgun Gothic', 'Apple SD Gothic Neo', sans-serif;
+    --text: #2b2d42;
+    --muted: #6b6759;
+    --bg: #fff6e0 radial-gradient(#ffe3a3 3px, transparent 3px) 0 0 / 28px 28px;
+    --accent: #4d96ff;
+    --focus-ring: rgba(77, 150, 255, 0.3);
+
+    --header-bg: #ff6b9d;
+    --header-border: 4px solid #2b2d42;
+    --logo-color: #ffffff;
+    --logo-shadow: 3px 3px 0 #2b2d42, -1px -1px 0 #2b2d42, 1px -1px 0 #2b2d42, -1px 1px 0 #2b2d42;
+    --title-color: #2b2d42;
+
+    --card-bg: #ffffff;
+    --card-border: 4px solid #2b2d42;
+    --card-radius: 22px;
+    --card-shadow: 0 6px 0 #2b2d42;
+
+    --btn-bg: #ffffff;
+    --btn-text: #2b2d42;
+    --btn-border: 3px solid #2b2d42;
+    --btn-radius: 16px;
+    --btn-shadow: 0 4px 0 #2b2d42;
+    --primary-bg: #ff6b9d;
+    --primary-text: #ffffff;
+
+    --input-bg: #ffffff;
+    --input-border: 3px solid #2b2d42;
+    --line: 2px dashed #d9d4c7;
+
+    --tab-bg: #ffffff;
+    --tab-border: 3px solid #2b2d42;
+    --tab-active-bg: #ffd23f;
+    --tab-active-text: #2b2d42;
+    --tab-active-shadow: 0 4px 0 #2b2d42;
+
+    --value: #ef476f;
+    --meter-track: #ece7da;
+    --meter-border: 3px solid #2b2d42;
+    --meter-fill: #6bcb77;
+}
+
+body.tp-body {
+    font-size: 17px;
+}
+
+.tp-logo {
+    font-size: 28px;
+    letter-spacing: 1px;
+}
+
+.tp-header .tp-bar {
+    color: #ffffff;
+}
+
+.tp-btn:active {
+    transform: translateY(4px);
+    box-shadow: 0 0 0 #2b2d42;
+}
+
+.tp-tab:active {
+    transform: translateY(3px);
+}
+
+.tp-card-title {
+    font-size: 21px;
+}
+
+.stat-meter {
+    height: 16px;
+}
+
+.stat-meter-fill {
+    background: linear-gradient(90deg, #6bcb77, #4ecdc4);
+}

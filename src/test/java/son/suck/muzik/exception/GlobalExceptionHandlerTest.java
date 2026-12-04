@@ -16,6 +16,7 @@ import son.suck.muzik.controller.UserController;
 import son.suck.muzik.service.GameRoomService;
 import son.suck.muzik.service.MafiaRoomService;
 import son.suck.muzik.service.UserService;
+import son.suck.muzik.service.UserStatsService;
 import son.suck.muzik.support.TestTokens;
 
 import static org.hamcrest.Matchers.containsString;
@@ -48,6 +49,8 @@ class GlobalExceptionHandlerTest {
     MafiaRoomService mafiaRoomService;
     @MockitoBean
     UserService userService;
+    @MockitoBean
+    UserStatsService userStatsService;
 
     private final String token = TestTokens.bearer(TestTokens.provider().createToken(7L, "user7"));
 
