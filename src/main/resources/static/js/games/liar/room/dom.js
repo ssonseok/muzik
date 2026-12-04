@@ -3,6 +3,7 @@
 const el = {
     roomTitle: document.getElementById('roomTitle'),
     modeBadge: document.getElementById('modeBadge'),
+    categoryBadge: document.getElementById('categoryBadge'),
     myInfo: document.getElementById('myInfo'),
     leaveBtn: document.getElementById('leaveRoomBtn'),
 

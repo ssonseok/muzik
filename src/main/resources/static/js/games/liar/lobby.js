@@ -12,6 +12,7 @@ const createRoomModal = document.getElementById('createRoomModal');
 const createRoomForm = document.getElementById('createRoomForm');
 const maxPlayersSelect = document.getElementById('maxPlayers');
 const rulesModal = document.getElementById('rulesModal');
+const categorySelect = document.getElementById('category');
 
 // ---------------- 방 목록 ----------------
 
@@ -29,7 +30,10 @@ function createRoomCard(room) {
     const badge = document.createElement('span');
     badge.className = `mode-badge ${room.mode}`;
     badge.textContent = room.modeName;
-    meta.append(badge, ` 👥 ${room.currentPlayers} / ${room.maxPlayers}명`);
+    const categoryBadge = document.createElement('span');
+    categoryBadge.className = 'mode-badge category-badge';
+    categoryBadge.textContent = `📂 ${room.categoryName}`;
+    meta.append(badge, ' ', categoryBadge, ` 👥 ${room.currentPlayers} / ${room.maxPlayers}명`);
     info.append(name, meta);
 
     const joinBtn = document.createElement('button');
@@ -70,6 +74,27 @@ async function fetchRooms() {
         roomListEl.replaceChildren(...rooms.map(createRoomCard));
     } catch (error) {
         showRoomListMessage('방 목록을 불러오지 못했어요.');
+    }
+}
+
+// ---------------- 카테고리 선택지 ----------------
+
+/** 방 만들기 화면의 카테고리 목록 (첫 항목은 "랜덤"). 불러오지 못하면 랜덤만 선택할 수 있다 */
+async function loadCategories() {
+    try {
+        const response = await fetch(`${ROOMS_API}/categories`, {method: 'GET', headers: authHeaders()});
+        if (!response.ok) {
+            return;
+        }
+        const categories = await response.json();
+        categories.forEach(name => {
+            const option = document.createElement('option');
+            option.value = name;
+            option.textContent = `📂 ${name}`;
+            categorySelect.appendChild(option);
+        });
+    } catch (error) {
+        // 랜덤 선택지만 남는다
     }
 }
 
@@ -123,7 +148,12 @@ async function createRoom(event) {
         const response = await fetch(ROOMS_API, {
             method: 'POST',
             headers: authHeaders(true),
-            body: JSON.stringify({roomName, maxPlayers: Number(maxPlayersSelect.value), mode: selectedMode()})
+            body: JSON.stringify({
+                roomName,
+                maxPlayers: Number(maxPlayersSelect.value),
+                mode: selectedMode(),
+                category: categorySelect.value || null
+            })
         });
         if (response.status === 401) {
             return;
@@ -200,6 +230,7 @@ createRoomForm.querySelectorAll('input[name="mode"]').forEach(radio => radio.add
 if (requireLogin()) {
     document.getElementById('myInfo').textContent = localStorage.getItem('nickname') || '사용자';
     renderMaxPlayerOptions();
+    loadCategories();
     fetchRooms();
     startLiarFriendPanel();
     setInterval(fetchRooms, 5000);   // 로비 목록은 방송이 없어 주기적으로 갱신

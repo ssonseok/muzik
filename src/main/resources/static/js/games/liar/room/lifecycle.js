@@ -21,6 +21,8 @@ async function loadRoom() {
     el.modeBadge.textContent = `${state.room.modeName} 모드`;
     el.modeBadge.className = `mode-badge ${state.room.mode}`;
     el.modeBadge.hidden = false;
+    el.categoryBadge.textContent = `📂 ${state.room.categoryName}`;
+    el.categoryBadge.hidden = false;
     return true;
 }
 
