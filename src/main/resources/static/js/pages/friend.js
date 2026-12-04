@@ -6,6 +6,8 @@ const backLobbyBtn = document.getElementById('backLobbyBtn');
 backLobbyBtn.addEventListener('click', function () {
     if (from === 'mafia') {
         window.location.href = 'mafiaGame.html';
+    } else if (from === 'liar') {
+        window.location.href = 'liarGame.html';
     } else {
         window.location.href = 'lobby.html';
     }
