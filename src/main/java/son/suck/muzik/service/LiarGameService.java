@@ -288,7 +288,8 @@ public class LiarGameService {
 
         LiarGameState state = games.get(roomId);
         if (state == null) {   // 대기 중: 방 참가자면 자유 채팅
-            GameParticipant participant = participantRepository.findByGameRoomIdAndUserId(roomId, userId)
+            // 웹소켓 처리 중에는 열린 DB 세션이 없어 닉네임을 지연 로딩할 수 없다 -> 유저까지 한 번에 조회
+            GameParticipant participant = participantRepository.findByGameRoomIdAndUserIdWithUserAndRoom(roomId, userId)
                     .orElseThrow(() -> new IllegalStateException("해당 방의 참가자가 아닙니다."));
             chat(roomId, new LiarChatMessage("CHAT", participant.getId(), participant.getUser().getNickname(), message));
             return;
