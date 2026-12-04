@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>LIAR GAME - 방</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jua&display=swap">
+    <link rel="stylesheet" href="liar.css">
+</head>
+<body class="liar-body">
+
+<header class="liar-header room-header">
+    <div class="room-title">
+        <span>🎭</span>
+        <span id="roomTitle">방</span>
+        <span class="mode-badge" id="modeBadge" hidden></span>
+    </div>
+    <div class="bar">
+        <span class="welcome"><b id="myInfo"></b></span>
+        <button type="button" class="toy-btn white small" id="leaveRoomBtn">🚪 나가기</button>
+    </div>
+</header>
+
+<div class="room-layout">
+
+    <!-- 참가자 -->
+    <aside>
+        <div class="toy-card">
+            <h3 class="toy-title">👥 참가자 <span id="playerCount" class="hint"></span></h3>
+            <div class="player-list" id="playerList"></div>
+        </div>
+    </aside>
+
+    <!-- 무대 -->
+    <main class="stage">
+        <div class="toy-card">
+            <div class="phase-title">
+                <span id="phaseTitle">⏳ 대기 중</span>
+                <span class="hint" id="roundText"></span>
+            </div>
+
+            <div class="timer-wrap" id="timerWrap" hidden>
+                <div class="timer-track"><div class="timer-fill" id="timerFill"></div></div>
+                <div class="timer-text" id="timerText"></div>
+            </div>
+
+            <div class="order-chips" id="orderChips" hidden></div>
+
+            <div class="hint" id="phaseHint" style="margin-top: 10px;">방장이 시작을 누르면 게임이 시작돼요.</div>
+
+            <div style="margin-top: 14px;" id="startArea" hidden>
+                <button type="button" class="toy-btn pink big" id="startBtn">🎮 게임 시작</button>
+                <span class="hint" id="startHint" style="margin-left: 10px;"></span>
+            </div>
+        </div>
+
+        <div class="turn-banner" id="turnBanner"></div>
+
+        <div class="toy-card" id="cardPanel" hidden>
+            <div class="card-area">
+                <div class="flip-card" id="flipCard" title="눌러서 카드를 확인하세요">
+                    <div class="flip-inner">
+                        <div class="flip-face back">?</div>
+                        <div class="flip-face front">
+                            <div class="card-category" id="cardCategory"></div>
+                            <div class="card-word" id="cardWord"></div>
+                            <div class="card-notice" id="cardNotice"></div>
+                        </div>
+                    </div>
+                </div>
+                <div class="card-help">
+                    🃏 <b>내 카드</b><br>
+                    카드를 눌러서 뒤집어 보세요. 다른 사람 화면이 보이지 않게 조심하세요!
+                </div>
+            </div>
+        </div>
+
+        <div class="toy-card guess-box" id="guessBox">
+            <h3 class="toy-title">🎯 마지막 기회!</h3>
+            <div class="hint" style="margin-bottom: 8px;">시민들의 제시어를 맞히면 라이어 편이 이겨요. (카테고리: <b id="guessCategory"></b>)</div>
+            <form class="row" id="guessForm">
+                <input type="text" id="guessInput" class="toy-input" maxlength="50" placeholder="제시어를 입력하세요" autocomplete="off">
+                <button type="submit" class="toy-btn pink">제출</button>
+            </form>
+        </div>
+    </main>
+
+    <!-- 채팅 -->
+    <aside>
+        <div class="toy-card chat-box">
+            <h3 class="toy-title">💬 채팅</h3>
+            <div class="chat-log" id="chatLog"></div>
+            <form class="row chat-input-row" id="chatForm">
+                <input type="text" id="chatInput" class="toy-input" maxlength="200" placeholder="메시지 입력" autocomplete="off">
+                <button type="submit" class="toy-btn blue" id="chatSendBtn">전송</button>
+            </form>
+        </div>
+    </aside>
+</div>
+
+<!-- 결과 -->
+<div class="modal-overlay" id="resultModal">
+    <div class="toy-card modal-box result-box">
+        <h2 class="result-title" id="resultTitle"></h2>
+        <div id="resultReason"></div>
+        <div class="reveal" id="resultReveal"></div>
+        <button type="button" class="toy-btn pink big" id="resultCloseBtn">확인</button>
+    </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script src="js/common/config.js"></script>
+<script src="js/common/api.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/sockjs-client@1/dist/sockjs.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/stompjs@2.3.3/lib/stomp.min.js"></script>
+<!-- 로드 순서: 선언(state, dom) -> 기능별 함수 -> socket -> main(실행은 main 만) -->
+<script src="js/games/liar/room/state.js"></script>
+<script src="js/games/liar/room/dom.js"></script>
+<script src="js/games/liar/room/sound.js"></script>
+<script src="js/games/liar/room/players.js"></script>
+<script src="js/games/liar/room/timer.js"></script>
+<script src="js/games/liar/room/card.js"></script>
+<script src="js/games/liar/room/chat.js"></script>
+<script src="js/games/liar/room/phase.js"></script>
+<script src="js/games/liar/room/lifecycle.js"></script>
+<script src="js/games/liar/room/socket.js"></script>
+<script src="js/games/liar/room/main.js"></script>
+</body>
+</html>
