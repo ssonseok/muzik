@@ -10,6 +10,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 import son.suck.muzik.domain.*;
 import son.suck.muzik.dto.LiarChatMessage;
 import son.suck.muzik.dto.LiarGameEndMessage;
+import son.suck.muzik.dto.LiarGameView;
 import son.suck.muzik.dto.LiarPhaseMessage;
 import son.suck.muzik.repository.GameParticipantRepository;
 import son.suck.muzik.repository.GameRoomRepository;
@@ -504,6 +505,28 @@ public class LiarGameService {
     private GameRoom findRoom(Long roomId) {
         return roomRepository.findById(roomId)
                 .orElseThrow(() -> new IllegalArgumentException("존재하지 않는 방입니다. ID: " + roomId));
+    }
+
+    /**
+     * 내 시점의 현재 상태 (입장·새로고침 시 화면 복원). 진행 중이 아니면 playing = false.
+     */
+    public LiarGameView view(Long roomId, Long userId) {
+        LiarGameState state = games.get(roomId);
+        if (state == null) {
+            return LiarGameView.notPlaying();
+        }
+        synchronized (state) {
+            Long me = participantOf(state, userId);
+            List<Long> removed = new ArrayList<>(state.getLeft());
+            removed.addAll(state.getEliminated());
+            List<LiarPhaseMessage.Speaker> order = state.getSpeakOrder().stream()
+                    .map(id -> new LiarPhaseMessage.Speaker(id, state.nicknameOf(id))).toList();
+            return new LiarGameView(true, state.getMode(), state.getPhase(), state.getRound(),
+                    state.getPhaseEndsAt(), System.currentTimeMillis(), state.currentSpeaker(), order,
+                    me, cardOf(state, me), removed,
+                    state.getPhase() == LiarPhase.GUESS && me.equals(state.getAccused()),
+                    state.getVotes().get(me));
+        }
     }
 
     /** 테스트용: 진행 중인 게임 상태 */
