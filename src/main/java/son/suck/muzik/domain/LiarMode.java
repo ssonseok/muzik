@@ -95,6 +95,23 @@ public enum LiarMode {
         return accused == LiarRole.LIAR ? LiarVoteOutcome.LIAR_GUESS : LiarVoteOutcome.SPY_ELIMINATED;
     }
 
+    /** 이 모드에서 나올 수 있는 역할 (내 정보의 역할별 승률 칸) */
+    public List<LiarRole> statRoles() {
+        return switch (this) {
+            case SPY -> List.of(LiarRole.LIAR, LiarRole.SPY, LiarRole.CITIZEN);
+            default -> List.of(LiarRole.LIAR, LiarRole.CITIZEN);
+        };
+    }
+
+    /** 화면에 보여 줄 역할 이름 (바보 모드의 라이어는 "바보") */
+    public String roleLabel(LiarRole role) {
+        return switch (role) {
+            case LIAR -> this == FOOL ? "바보" : "라이어";
+            case SPY -> "스파이";
+            case CITIZEN -> "시민";
+        };
+    }
+
     public void validatePlayers(int players) {
         if (players < minPlayers) {
             throw new IllegalStateException(displayName + " 모드는 최소 " + minPlayers + "명이 필요합니다. (현재 " + players + "명)");

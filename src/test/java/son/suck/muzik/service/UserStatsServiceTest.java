@@ -9,7 +9,9 @@ import org.springframework.boot.test.autoconfigure.orm.jpa.DataJpaTest;
 import org.springframework.context.annotation.Import;
 import son.suck.muzik.domain.*;
 import son.suck.muzik.dto.UserStatsResponseDto;
+import son.suck.muzik.dto.LiarStatsResponseDto;
 import son.suck.muzik.dto.MafiaStatsResponseDto;
+import son.suck.muzik.repository.LiarRoleStatsRepository;
 import son.suck.muzik.repository.MafiaRoleStatsRepository;
 import son.suck.muzik.repository.MuzikGenreStatsRepository;
 import son.suck.muzik.repository.MuzikUserStatsRepository;
@@ -41,6 +43,8 @@ class UserStatsServiceTest {
     MuzikGenreStatsRepository genreStatsRepository;
     @Autowired
     MafiaRoleStatsRepository roleStatsRepository;
+    @Autowired
+    LiarRoleStatsRepository liarRoleStatsRepository;
 
     @Test
     @DisplayName("판수·1위 횟수·승률·최고점·정답률·장르별 정답률 (정답률 = 맞힌 곡 / 출제 곡)")
@@ -142,6 +146,49 @@ class UserStatsServiceTest {
 
         assertThat(stats.getTotalGames()).isZero();
         assertThat(stats.getRoles()).hasSize(5).allMatch(r -> r.getPlays() == 0 && r.getWinRate() == null);
+    }
+
+    @Test
+    @DisplayName("라이어: 판수·승수·탈주 + 모드 3개의 역할 칸이 항상 포함 (바보 모드의 라이어는 '바보'), 안 해본 칸은 승률 null")
+    void liarStats() {
+        Long userId = newUser("l");
+        gameStatsRepository.increment(userId, "liar", 1, 0);
+        gameStatsRepository.increment(userId, "liar", 0, 1);
+        gameStatsRepository.increment(userId, "liar", 1, 0);
+        liarRoleStatsRepository.increment(userId, "NORMAL", "LIAR", 1);
+        liarRoleStatsRepository.increment(userId, "NORMAL", "LIAR", 0);
+        liarRoleStatsRepository.increment(userId, "FOOL", "LIAR", 1);
+        liarRoleStatsRepository.increment(userId, "SPY", "SPY", 0);
+        em.flush();
+        em.clear();
+
+        LiarStatsResponseDto stats = service.getLiarStats(userId);
+
+        assertThat(stats.getTotalGames()).isEqualTo(3);
+        assertThat(stats.getWinCount()).isEqualTo(2);
+        assertThat(stats.getWinRate()).isEqualTo(66.7);
+        assertThat(stats.getLeaves()).isEqualTo(1);
+        assertThat(stats.getModes()).extracting("mode").containsExactly("NORMAL", "FOOL", "SPY");
+
+        LiarStatsResponseDto.ModeStat normal = stats.getModes().get(0);
+        assertThat(normal.getRoles()).extracting("roleName", "plays", "wins", "winRate")
+                .containsExactly(
+                        org.assertj.core.groups.Tuple.tuple("라이어", 2, 1, 50.0),
+                        org.assertj.core.groups.Tuple.tuple("시민", 0, 0, null));
+        assertThat(stats.getModes().get(1).getRoles()).extracting("roleName").containsExactly("바보", "시민");
+        assertThat(stats.getModes().get(1).getRoles().get(0).getWinRate()).isEqualTo(100.0);
+        assertThat(stats.getModes().get(2).getRoles()).extracting("roleName").containsExactly("라이어", "스파이", "시민");
+    }
+
+    @Test
+    @DisplayName("라이어 기록이 없어도 모든 칸이 빈 값으로 나온다")
+    void liarNoRecords() {
+        LiarStatsResponseDto stats = service.getLiarStats(newUser("l0"));
+
+        assertThat(stats.getTotalGames()).isZero();
+        assertThat(stats.getModes()).hasSize(3);
+        assertThat(stats.getModes()).allSatisfy(mode ->
+                assertThat(mode.getRoles()).allMatch(r -> r.getPlays() == 0 && r.getWinRate() == null));
     }
 
     private Long newUser(String name) {
