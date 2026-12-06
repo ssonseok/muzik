@@ -1,0 +1,1293 @@
+@import url('https://fonts.googleapis.com/css2?family=Nanum+Myeongjo:wght@400;700;800&family=Playfair+Display:wght@500;700;900&display=swap');
+
+/* =========================================================
+   MAFIA - 잭 더 리퍼 (1888 런던 화이트채플)
+   안개 낀 밤, 가스등의 호박색, 핏빛 포인트, 낡은 양피지.
+   로비·방이 같은 팔레트를 쓰고, 방은 단계(밤/낮/투표/변론)에 따라 분위기(--glow)가 바뀐다.
+   색·글꼴은 변수로만 정의한다 (theme-mafia.css 도 같은 팔레트를 쓴다).
+   ========================================================= */
+
+:root {
+    --ink: #0b0908;
+    --smoke: #15110e;
+    --panel: rgba(22, 17, 13, 0.9);
+    --panel-2: rgba(32, 25, 19, 0.92);
+    --brass: #b08d57;
+    --brass-dim: #5f4d33;
+    --line: #3a2f23;
+    --parchment: #e8dcc2;
+    --paper-muted: #a39781;
+    --blood: #8e1b1b;
+    --blood-bright: #c0392b;
+    --gas: #f2b25c;
+    --moon: #8fa8c8;
+    --glow: rgba(176, 141, 87, 0.12);
+    --accent: var(--brass);
+    --serif: 'Nanum Myeongjo', 'Playfair Display', Georgia, 'Times New Roman', serif;
+    --display: 'Playfair Display', 'Nanum Myeongjo', Georgia, serif;
+}
+
+* {
+    box-sizing: border-box;
+}
+
+html,
+body {
+    margin: 0;
+    padding: 0;
+}
+
+body.mf-body {
+    min-height: 100vh;
+    color: var(--parchment);
+    font-family: var(--serif);
+    background:
+        radial-gradient(ellipse 70% 45% at 50% -5%, var(--glow), transparent 70%),
+        radial-gradient(ellipse 80% 40% at 20% 105%, rgba(142, 27, 27, 0.14), transparent 70%),
+        radial-gradient(ellipse 60% 35% at 90% 100%, rgba(120, 110, 90, 0.1), transparent 70%),
+        linear-gradient(180deg, #0d0b09 0%, #130f0c 60%, #0a0807 100%);
+    background-attachment: fixed;
+}
+
+/* 비네팅 (모서리를 어둡게) */
+body.mf-body::after {
+    content: '';
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    box-shadow: inset 0 0 160px 40px rgba(0, 0, 0, 0.55);
+    z-index: 0;
+}
+
+button,
+input,
+select {
+    font-family: inherit;
+}
+
+[hidden] {
+    display: none !important;
+}
+
+/* ---------- 버튼 ---------- */
+
+.mafia-btn {
+    padding: 9px 18px;
+    font-size: 14px;
+    font-weight: 700;
+    letter-spacing: 0.5px;
+    color: var(--parchment);
+    background: rgba(255, 255, 255, 0.03);
+    border: 1px solid var(--brass-dim);
+    border-radius: 2px;
+    cursor: pointer;
+    transition: background 0.15s, border-color 0.15s, color 0.15s, box-shadow 0.15s, transform 0.1s;
+}
+
+.mafia-btn:hover:not(:disabled) {
+    color: #fff;
+    border-color: var(--brass);
+    background: rgba(176, 141, 87, 0.12);
+}
+
+.mafia-btn:active:not(:disabled) {
+    transform: translateY(1px);
+}
+
+.mafia-btn:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+}
+
+.mafia-btn-blood {
+    color: #f6e7d0;
+    background: linear-gradient(180deg, #a11f1f, #6f1212);
+    border-color: #b03030;
+    box-shadow: 0 0 14px rgba(160, 30, 30, 0.35);
+}
+
+.mafia-btn-blood:hover:not(:disabled) {
+    background: linear-gradient(180deg, #b82828, #7d1616);
+    border-color: #d04545;
+    box-shadow: 0 0 22px rgba(190, 40, 40, 0.5);
+}
+
+.mafia-btn-small {
+    padding: 4px 12px;
+    font-size: 12px;
+}
+
+/* ---------- 머리글 (신문 제호) ---------- */
+
+.mafia-header {
+    position: relative;
+    z-index: 2;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 14px;
+    padding: 16px 40px;
+    background: linear-gradient(180deg, rgba(10, 8, 6, 0.97), rgba(18, 14, 10, 0.92));
+    border-bottom: 1px solid var(--brass-dim);
+    box-shadow: 0 6px 24px rgba(0, 0, 0, 0.6), inset 0 -3px 0 -2px var(--brass-dim);
+}
+
+.mafia-logo {
+    display: flex;
+    flex-direction: column;
+    line-height: 1;
+    font-family: var(--display);
+    font-size: 32px;
+    font-weight: 900;
+    letter-spacing: 8px;
+    color: var(--parchment);
+    text-shadow: 0 2px 0 #000, 0 0 22px rgba(176, 141, 87, 0.25);
+}
+
+.mafia-logo small {
+    margin-top: 6px;
+    font-size: 10px;
+    font-weight: 500;
+    letter-spacing: 4px;
+    color: var(--brass);
+    text-shadow: none;
+}
+
+.user-profile-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+}
+
+.welcome-text {
+    font-size: 14px;
+    color: var(--paper-muted);
+}
+
+.welcome-text b {
+    color: var(--gas);
+}
+
+/* ---------- 로비 ---------- */
+
+.mafia-container {
+    position: relative;
+    z-index: 1;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 310px;
+    gap: 24px;
+    width: 100%;
+    max-width: 1400px;
+    margin: 0 auto;
+    padding: 28px 40px 40px;
+}
+
+/* 서류 같은 이중 테두리 패널 */
+.main-content,
+.sidebar,
+.dossier {
+    position: relative;
+    padding: 24px;
+    background: var(--panel);
+    border: 1px solid var(--brass-dim);
+    box-shadow: inset 0 0 0 4px #100c09, inset 0 0 0 5px rgba(95, 77, 51, 0.55), 0 10px 30px rgba(0, 0, 0, 0.5);
+}
+
+.content-header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 20px;
+    padding-bottom: 14px;
+    border-bottom: 1px solid var(--line);
+}
+
+.section-title {
+    font-family: var(--display);
+    font-size: 22px;
+    font-weight: 700;
+    letter-spacing: 5px;
+    color: var(--parchment);
+}
+
+.section-title::after {
+    content: '';
+    display: block;
+    width: 44px;
+    height: 2px;
+    margin-top: 8px;
+    background: var(--blood-bright);
+}
+
+.room-actions {
+    display: flex;
+    gap: 10px;
+}
+
+.friend-title {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+}
+
+/* 사건 파일 (방 목록) */
+
+.case-list {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+.case {
+    display: grid;
+    grid-template-columns: 74px minmax(0, 1fr) auto auto auto;
+    align-items: center;
+    gap: 18px;
+    padding: 14px 18px;
+    background: linear-gradient(90deg, rgba(60, 46, 32, 0.35), rgba(30, 23, 17, 0.55));
+    border: 1px solid var(--line);
+    border-left: 3px solid var(--brass-dim);
+    transition: transform 0.15s, border-color 0.15s, background 0.15s;
+}
+
+.case:hover {
+    transform: translateX(3px);
+    border-left-color: var(--blood-bright);
+    background: linear-gradient(90deg, rgba(90, 40, 30, 0.35), rgba(35, 26, 19, 0.6));
+}
+
+.case.closed {
+    opacity: 0.6;
+}
+
+.case-no {
+    font-family: var(--display);
+    font-size: 11px;
+    letter-spacing: 2px;
+    text-align: center;
+    color: var(--brass);
+}
+
+.case-no strong {
+    display: block;
+    margin-top: 2px;
+    font-size: 26px;
+    font-weight: 900;
+    letter-spacing: 0;
+    color: var(--parchment);
+}
+
+.case-title {
+    font-size: 17px;
+    font-weight: 700;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.case-sub {
+    margin-top: 4px;
+    font-size: 12px;
+    color: var(--paper-muted);
+}
+
+.pips {
+    display: flex;
+    align-items: center;
+    gap: 3px;
+    font-size: 14px;
+    letter-spacing: 1px;
+}
+
+.pip {
+    color: rgba(255, 255, 255, 0.14);
+}
+
+.pip.on {
+    color: var(--gas);
+    text-shadow: 0 0 8px rgba(242, 178, 92, 0.5);
+}
+
+.pip-count {
+    margin-left: 8px;
+    font-size: 13px;
+    color: var(--paper-muted);
+}
+
+/* 도장 */
+.stamp {
+    display: inline-block;
+    padding: 3px 12px;
+    font-family: var(--display);
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 2px;
+    color: #7fb27f;
+    border: 2px solid currentColor;
+    border-radius: 3px;
+    transform: rotate(-4deg);
+    opacity: 0.9;
+}
+
+.stamp.blood {
+    color: var(--blood-bright);
+}
+
+.stamp.muted {
+    color: var(--paper-muted);
+}
+
+.empty-note {
+    padding: 56px 10px;
+    text-align: center;
+    line-height: 1.9;
+    color: var(--paper-muted);
+}
+
+.empty-note .big {
+    margin-bottom: 8px;
+    font-size: 38px;
+    opacity: 0.7;
+}
+
+/* 친구 */
+
+.friend-list {
+    display: flex;
+    flex-direction: column;
+    margin-top: 6px;
+}
+
+.friend-loading {
+    padding: 22px 6px;
+    font-size: 13px;
+    line-height: 1.7;
+    text-align: center;
+    color: var(--paper-muted);
+}
+
+.friend-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 11px 6px;
+    border-bottom: 1px dashed var(--line);
+}
+
+.friend-item:last-child {
+    border-bottom: none;
+}
+
+.friend-name-area {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+}
+
+.friend-status {
+    flex: none;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: #666;
+}
+
+.friend-status.ONLINE { background: #7fb27f; box-shadow: 0 0 8px #7fb27f; }
+.friend-status.IN_ROOM { background: var(--gas); box-shadow: 0 0 8px var(--gas); }
+.friend-status.PLAYING { background: var(--blood-bright); box-shadow: 0 0 8px var(--blood-bright); }
+
+.friend-name {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-weight: 700;
+}
+
+.friend-name.offline {
+    color: #766c5c;
+    font-weight: 400;
+}
+
+.friend-name.playing {
+    color: var(--blood-bright);
+}
+
+.friend-status-text {
+    flex: none;
+    font-size: 11px;
+    color: var(--paper-muted);
+}
+
+/* ---------- 모달 ---------- */
+
+.modal-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 100;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+    background: rgba(3, 2, 2, 0.8);
+    backdrop-filter: blur(3px);
+    overflow-y: auto;
+}
+
+.modal-overlay.show {
+    display: flex;
+}
+
+.modal-content {
+    width: 100%;
+    max-width: 440px;
+    max-height: 100%;
+    overflow-y: auto;
+    padding: 30px;
+    background: #17120e;
+    border: 1px solid var(--brass-dim);
+    box-shadow: inset 0 0 0 4px #100c09, inset 0 0 0 5px rgba(95, 77, 51, 0.55), 0 0 50px rgba(0, 0, 0, 0.8);
+}
+
+.modal-title {
+    margin-bottom: 22px;
+    font-family: var(--display);
+    font-size: 20px;
+    font-weight: 700;
+    letter-spacing: 4px;
+    text-align: center;
+    color: var(--parchment);
+}
+
+.form-group {
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+    margin-bottom: 18px;
+}
+
+.form-group label {
+    font-size: 13px;
+    letter-spacing: 1px;
+    color: var(--brass);
+}
+
+.form-control {
+    width: 100%;
+    padding: 11px 13px;
+    font-size: 15px;
+    color: var(--parchment);
+    background: #0e0b09;
+    border: 1px solid var(--brass-dim);
+    border-radius: 2px;
+    outline: none;
+}
+
+.form-control::placeholder {
+    color: #6d6250;
+}
+
+.form-control:focus {
+    border-color: var(--gas);
+    box-shadow: 0 0 0 2px rgba(242, 178, 92, 0.2);
+}
+
+select.form-control option {
+    background: #0e0b09;
+    color: var(--parchment);
+}
+
+.modal-actions {
+    display: flex;
+    gap: 10px;
+    margin-top: 26px;
+}
+
+.modal-actions .mafia-btn {
+    flex: 1;
+}
+
+/* =========================================================
+   방 (사건 현장) - 화면 한 장에 꽉 차는 레이아웃
+   ========================================================= */
+
+html.mf-room,
+body.mf-room {
+    height: 100%;
+    overflow: hidden;
+}
+
+#mafiaGame {
+    position: relative;
+    z-index: 1;
+    width: 100vw;
+    height: 100vh;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+}
+
+.game-header {
+    flex: none;
+    display: grid;
+    grid-template-columns: 1fr auto 1fr;
+    align-items: center;
+    gap: 12px;
+    padding: 10px 26px;
+    background: linear-gradient(180deg, rgba(10, 8, 6, 0.97), rgba(20, 15, 11, 0.94));
+    border-bottom: 1px solid var(--brass-dim);
+    box-shadow: 0 6px 24px rgba(0, 0, 0, 0.6), inset 0 -3px 0 -2px var(--brass-dim);
+}
+
+.header-title h1 {
+    margin: 0;
+    font-family: var(--display);
+    font-size: 26px;
+    font-weight: 900;
+    letter-spacing: 7px;
+    color: var(--parchment);
+    text-shadow: 0 2px 0 #000;
+}
+
+.header-status {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.header-status span {
+    min-width: 70px;
+    padding: 7px 14px;
+    font-family: var(--display);
+    font-size: 14px;
+    letter-spacing: 2px;
+    text-align: center;
+    color: var(--parchment);
+    background: #100c09;
+    border: 1px solid var(--brass-dim);
+}
+
+#gamePhase {
+    color: var(--accent);
+    font-weight: 700;
+    border-color: var(--accent);
+    box-shadow: 0 0 14px var(--glow);
+}
+
+#timer {
+    min-width: 84px;
+    font-size: 18px;
+    font-variant-numeric: tabular-nums;
+    color: var(--gas);
+}
+
+.header-user {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 12px;
+}
+
+#myNickname {
+    color: var(--gas);
+    font-weight: 700;
+}
+
+#leaveRoomBtn {
+    padding: 7px 16px;
+    font-size: 13px;
+    color: var(--paper-muted);
+    background: transparent;
+    border: 1px solid var(--brass-dim);
+    border-radius: 2px;
+    cursor: pointer;
+    transition: color 0.15s, border-color 0.15s;
+}
+
+#leaveRoomBtn:hover {
+    color: var(--blood-bright);
+    border-color: var(--blood-bright);
+}
+
+.game-main {
+    flex: 1;
+    min-height: 0;
+    display: grid;
+    grid-template-columns: 240px 370px minmax(0, 1fr);
+    gap: 14px;
+    padding: 14px;
+    overflow: hidden;
+}
+
+.panel {
+    min-width: 0;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    background: var(--panel);
+    border: 1px solid var(--brass-dim);
+    box-shadow: inset 0 0 0 3px #100c09, inset 0 0 0 4px rgba(95, 77, 51, 0.45), 0 8px 24px rgba(0, 0, 0, 0.45);
+}
+
+.panel h2 {
+    flex: none;
+    display: flex;
+    align-items: center;
+    margin: 0;
+    padding: 13px 18px;
+    font-family: var(--display);
+    font-size: 13px;
+    font-weight: 700;
+    letter-spacing: 4px;
+    color: var(--brass);
+    border-bottom: 1px solid var(--line);
+}
+
+.left-column {
+    min-height: 0;
+    display: grid;
+    grid-template-rows: minmax(0, 1fr) auto;
+    gap: 14px;
+    overflow: hidden;
+}
+
+.chat-column {
+    min-height: 0;
+    display: grid;
+    grid-template-rows: minmax(0, 1fr) minmax(0, 0.7fr);
+    gap: 14px;
+    overflow: hidden;
+}
+
+.game-main.citizen-mode .chat-column {
+    grid-template-rows: minmax(0, 1fr);
+}
+
+.game-main.citizen-mode #mafiaChatArea {
+    display: none !important;
+}
+
+/* 스크롤바 */
+#playerList,
+#chatMessages,
+#mafiaChatMessages,
+.game-area-panel {
+    scrollbar-width: thin;
+    scrollbar-color: var(--brass-dim) transparent;
+}
+
+/* ---------- 용의자 목록 ---------- */
+
+#playerList {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 12px;
+    overflow-y: auto;
+}
+
+.suspect {
+    position: relative;
+    display: grid;
+    grid-template-columns: 34px minmax(0, 1fr);
+    align-items: center;
+    gap: 11px;
+    padding: 9px 11px;
+    background: rgba(255, 255, 255, 0.03);
+    border: 1px solid var(--line);
+}
+
+.suspect::before {
+    content: attr(data-initial);
+    width: 34px;
+    height: 34px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-family: var(--display);
+    font-size: 16px;
+    font-weight: 700;
+    color: var(--ink);
+    background: radial-gradient(circle at 35% 30%, #f0d8a8, var(--brass));
+    border-radius: 50%;
+    box-shadow: 0 0 0 2px #100c09, 0 0 0 3px var(--brass-dim);
+}
+
+.suspect .name {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-weight: 700;
+}
+
+.suspect .tags {
+    display: block;
+    margin-top: 2px;
+    font-size: 11px;
+    color: var(--paper-muted);
+}
+
+.suspect.me {
+    border-color: var(--gas);
+    background: rgba(242, 178, 92, 0.07);
+}
+
+.suspect.dead,
+.suspect.left {
+    opacity: 0.55;
+    filter: grayscale(1);
+}
+
+.suspect.dead .name,
+.suspect.left .name {
+    text-decoration: line-through;
+    text-decoration-color: var(--blood-bright);
+}
+
+.suspect.dead::after,
+.suspect.left::after {
+    position: absolute;
+    right: 8px;
+    top: 50%;
+    padding: 1px 8px;
+    font-family: var(--display);
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 2px;
+    color: var(--blood-bright);
+    border: 2px solid var(--blood-bright);
+    transform: translateY(-50%) rotate(-8deg);
+    background: rgba(10, 8, 6, 0.8);
+}
+
+.suspect.dead::after { content: 'DEAD'; }
+.suspect.left::after { content: 'FLED'; }
+
+/* ---------- 내 정보 (신상 기록) ---------- */
+
+.my-info-panel {
+    padding-bottom: 12px;
+}
+
+.my-info-row {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 9px 18px;
+    border-bottom: 1px dashed var(--line);
+    font-size: 14px;
+}
+
+.my-info-row span {
+    color: var(--paper-muted);
+}
+
+.my-info-row strong {
+    color: var(--parchment);
+    text-align: right;
+}
+
+#myRole {
+    color: var(--blood-bright);
+    font-family: var(--display);
+    letter-spacing: 1px;
+}
+
+#hostArea {
+    padding: 14px 18px 4px;
+}
+
+#startGameBtn {
+    width: 100%;
+    padding: 12px;
+    font-size: 15px;
+    font-weight: 800;
+    letter-spacing: 3px;
+    color: #f6e7d0;
+    background: linear-gradient(180deg, #a11f1f, #6f1212);
+    border: 1px solid #b03030;
+    border-radius: 2px;
+    cursor: pointer;
+    box-shadow: 0 0 16px rgba(160, 30, 30, 0.4);
+    transition: box-shadow 0.15s, transform 0.1s;
+}
+
+#startGameBtn:hover {
+    box-shadow: 0 0 26px rgba(200, 45, 45, 0.55);
+}
+
+#startGameBtn:active {
+    transform: translateY(1px);
+}
+
+/* ---------- 채팅 ---------- */
+
+#chatMessages,
+#mafiaChatMessages {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 14px;
+    overflow-y: auto;
+    font-size: 14px;
+}
+
+.chat-msg {
+    max-width: 94%;
+    padding: 7px 12px;
+    line-height: 1.5;
+    word-break: break-all;
+    background: rgba(255, 255, 255, 0.045);
+    border-left: 2px solid var(--brass-dim);
+}
+
+.chat-msg .who {
+    margin-right: 6px;
+    font-weight: 800;
+    color: var(--gas);
+}
+
+.chat-msg.mine {
+    align-self: flex-end;
+    border-left: none;
+    border-right: 2px solid var(--gas);
+    background: rgba(242, 178, 92, 0.08);
+}
+
+.chat-msg.system {
+    align-self: stretch;
+    max-width: 100%;
+    padding: 6px 10px;
+    font-size: 13px;
+    font-weight: 700;
+    text-align: center;
+    letter-spacing: 0.5px;
+    color: var(--brass);
+    background: transparent;
+    border: 1px dashed var(--brass-dim);
+}
+
+#mafiaChatArea {
+    min-height: 0;
+    border-color: #5a1b1b;
+    box-shadow: inset 0 0 0 3px #100c09, inset 0 0 0 4px rgba(142, 27, 27, 0.5), 0 8px 24px rgba(0, 0, 0, 0.45);
+}
+
+#mafiaChatArea h2 {
+    color: var(--blood-bright);
+}
+
+#mafiaChatArea .chat-msg {
+    border-left-color: #7a2323;
+}
+
+#mafiaChatArea .chat-msg .who {
+    color: var(--blood-bright);
+}
+
+.chat-input-area {
+    flex: none;
+    display: flex;
+    gap: 8px;
+    padding: 10px 12px;
+    border-top: 1px solid var(--line);
+    background: rgba(0, 0, 0, 0.25);
+}
+
+.chat-input-area input {
+    flex: 1;
+    min-width: 0;
+    padding: 9px 12px;
+    font-size: 14px;
+    color: var(--parchment);
+    background: #0e0b09;
+    border: 1px solid var(--brass-dim);
+    border-radius: 2px;
+    outline: none;
+}
+
+.chat-input-area input:focus {
+    border-color: var(--gas);
+}
+
+.chat-input-area input:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+}
+
+.chat-input-area button {
+    padding: 9px 16px;
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--parchment);
+    background: rgba(176, 141, 87, 0.12);
+    border: 1px solid var(--brass-dim);
+    border-radius: 2px;
+    cursor: pointer;
+}
+
+.chat-input-area button:hover:not(:disabled) {
+    border-color: var(--brass);
+    background: rgba(176, 141, 87, 0.22);
+}
+
+.chat-input-area button:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+}
+
+/* ---------- 게임 영역 (단계별 분위기) ---------- */
+
+.game-area-panel {
+    position: relative;
+    overflow-y: auto;
+    border-color: var(--accent);
+    box-shadow: inset 0 0 0 3px #100c09, inset 0 0 0 4px var(--glow), 0 8px 24px rgba(0, 0, 0, 0.45), 0 0 60px var(--glow);
+    transition: border-color 0.6s, box-shadow 0.6s;
+}
+
+#gameAreaTitle {
+    color: var(--accent);
+}
+
+#gameMessage,
+#nightArea,
+#dayArea,
+#voteArea,
+#defenseArea {
+    flex-shrink: 0;
+}
+
+#gameMessage {
+    padding: 22px 24px;
+    text-align: center;
+    font-family: var(--display);
+    font-size: 20px;
+    line-height: 1.6;
+    color: var(--parchment);
+}
+
+#nightArea,
+#dayArea,
+#voteArea,
+#defenseArea {
+    flex: 1;
+    min-height: 0;
+    flex-direction: column;
+    align-items: center;
+    padding: 14px 28px 30px;
+    text-align: center;
+}
+
+#nightArea h3,
+#dayArea h3,
+#voteArea h3,
+#defenseArea h3 {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    margin: 8px 0 14px;
+    font-family: var(--display);
+    font-size: 28px;
+    font-weight: 700;
+    letter-spacing: 3px;
+    color: var(--accent);
+    text-shadow: 0 0 24px var(--glow);
+}
+
+#nightArea h3::before,
+#nightArea h3::after,
+#dayArea h3::before,
+#dayArea h3::after,
+#voteArea h3::before,
+#voteArea h3::after,
+#defenseArea h3::before,
+#defenseArea h3::after {
+    content: '';
+    width: 44px;
+    height: 1px;
+    background: linear-gradient(90deg, transparent, var(--accent));
+}
+
+#nightArea h3::after,
+#dayArea h3::after,
+#voteArea h3::after,
+#defenseArea h3::after {
+    transform: scaleX(-1);
+}
+
+#nightTimer,
+#dayTimer,
+#voteTimer,
+#defenseTimer {
+    margin-bottom: 18px;
+    padding: 6px 26px;
+    font-family: var(--display);
+    font-size: 38px;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    color: var(--gas);
+    background: #0c0907;
+    border: 1px solid var(--brass-dim);
+    box-shadow: inset 0 0 0 3px #0c0907, inset 0 0 0 4px var(--brass-dim);
+}
+
+#nightRoleMessage,
+#dayArea p,
+#voteArea p,
+#defenseQuestion {
+    max-width: 520px;
+    margin: 6px 0 20px;
+    font-size: 15px;
+    line-height: 1.8;
+    color: var(--paper-muted);
+}
+
+#defenseQuestion {
+    color: var(--parchment);
+    font-size: 17px;
+}
+
+#nightTargetArea,
+#voteTargetArea {
+    width: 100%;
+    max-width: 560px;
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+    gap: 10px;
+    margin-bottom: 20px;
+}
+
+.target-player {
+    position: relative;
+    padding: 14px 10px;
+    font-size: 15px;
+    font-weight: 700;
+    color: var(--parchment);
+    background: linear-gradient(180deg, rgba(60, 46, 32, 0.55), rgba(28, 21, 15, 0.8));
+    border: 1px solid var(--brass-dim);
+    border-radius: 2px;
+    cursor: pointer;
+    transition: border-color 0.15s, background 0.15s, transform 0.1s;
+}
+
+.target-player:hover {
+    border-color: var(--brass);
+    transform: translateY(-2px);
+}
+
+.target-player.selected {
+    color: #fff;
+    border-color: var(--blood-bright);
+    background: linear-gradient(180deg, rgba(142, 27, 27, 0.55), rgba(60, 14, 14, 0.8));
+    box-shadow: 0 0 20px rgba(190, 40, 40, 0.35);
+}
+
+.target-player.selected::after {
+    content: '●';
+    position: absolute;
+    top: -9px;
+    right: -9px;
+    width: 22px;
+    height: 22px;
+    line-height: 22px;
+    font-size: 12px;
+    color: #f6e7d0;
+    background: radial-gradient(circle at 35% 30%, #d04545, #6f1212);
+    border-radius: 50%;
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.6);
+}
+
+#nightActionBtn,
+#voteBtn,
+#defenseAgreeBtn,
+#defenseDisagreeBtn {
+    min-width: 150px;
+    padding: 13px 28px;
+    font-size: 15px;
+    font-weight: 800;
+    letter-spacing: 3px;
+    color: #f6e7d0;
+    background: linear-gradient(180deg, #a11f1f, #6f1212);
+    border: 1px solid #b03030;
+    border-radius: 2px;
+    cursor: pointer;
+    box-shadow: 0 0 16px rgba(160, 30, 30, 0.4);
+    transition: box-shadow 0.15s, transform 0.1s, opacity 0.15s;
+}
+
+#defenseDisagreeBtn {
+    margin-left: 10px;
+    color: var(--parchment);
+    background: rgba(255, 255, 255, 0.05);
+    border-color: var(--brass-dim);
+    box-shadow: none;
+}
+
+#nightActionBtn:hover:not(:disabled),
+#voteBtn:hover:not(:disabled),
+#defenseAgreeBtn:hover:not(:disabled) {
+    box-shadow: 0 0 28px rgba(200, 45, 45, 0.55);
+}
+
+#nightActionBtn:active:not(:disabled),
+#voteBtn:active:not(:disabled) {
+    transform: translateY(1px);
+}
+
+#nightActionBtn:disabled,
+#voteBtn:disabled,
+#defenseAgreeBtn:disabled,
+#defenseDisagreeBtn:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+    box-shadow: none;
+}
+
+/* 단계 전환 안내 (3초 카운트) */
+
+.transition-title {
+    margin-bottom: 8px;
+    font-family: var(--display);
+    font-size: 30px;
+    font-weight: 900;
+    letter-spacing: 4px;
+    color: var(--accent);
+}
+
+.transition-message {
+    margin-bottom: 14px;
+    font-size: 16px;
+    color: var(--parchment);
+}
+
+.transition-next {
+    font-size: 14px;
+    color: var(--paper-muted);
+}
+
+.transition-count {
+    margin-top: 14px;
+    font-family: var(--display);
+    font-size: 54px;
+    font-weight: 900;
+    color: var(--blood-bright);
+    text-shadow: 0 0 24px rgba(190, 40, 40, 0.5);
+}
+
+/* ---------- 단계별 분위기: 변수만 바꾼다 ---------- */
+
+body.mf-room:has(.phase-night) {
+    --accent: var(--moon);
+    --glow: rgba(143, 168, 200, 0.14);
+}
+
+body.mf-room:has(.phase-day) {
+    --accent: var(--gas);
+    --glow: rgba(242, 178, 92, 0.16);
+}
+
+body.mf-room:has(.phase-vote) {
+    --accent: var(--blood-bright);
+    --glow: rgba(190, 40, 40, 0.18);
+}
+
+body.mf-room:has(.phase-defense) {
+    --accent: var(--brass);
+    --glow: rgba(176, 141, 87, 0.16);
+}
+
+body.mf-room:has(.phase-night) {
+    background:
+        radial-gradient(circle 160px at 88% 14%, rgba(190, 210, 240, 0.22), transparent 70%),
+        radial-gradient(ellipse 70% 45% at 50% -5%, var(--glow), transparent 70%),
+        linear-gradient(180deg, #05070c 0%, #0a0d14 60%, #04050a 100%);
+}
+
+/* ---------- 좁은 화면 ---------- */
+
+@media (max-width: 1100px) {
+    .game-main {
+        grid-template-columns: 200px 300px minmax(0, 1fr);
+    }
+}
+
+@media (max-width: 900px) {
+    .mafia-container {
+        grid-template-columns: 1fr;
+        padding: 18px;
+    }
+
+    .mafia-header {
+        padding: 14px 18px;
+    }
+
+    .mafia-logo {
+        font-size: 26px;
+        letter-spacing: 6px;
+    }
+
+    .case {
+        grid-template-columns: 56px minmax(0, 1fr) auto;
+        gap: 12px;
+    }
+
+    .case .pips,
+    .case .stamp {
+        display: none;
+    }
+
+    /* 방: 세로로 쌓고 화면이 스크롤되게 */
+    html.mf-room,
+    body.mf-room,
+    #mafiaGame {
+        height: auto;
+        min-height: 100vh;
+        overflow: visible;
+    }
+
+    .game-main {
+        grid-template-columns: 1fr;
+        overflow: visible;
+    }
+
+    .game-header {
+        grid-template-columns: 1fr;
+        justify-items: center;
+        padding: 10px 14px;
+    }
+
+    .left-column,
+    .chat-column {
+        grid-template-rows: auto;
+    }
+
+    #playerList,
+    #chatMessages,
+    #mafiaChatMessages {
+        max-height: 260px;
+    }
+
+    .game-area-panel {
+        min-height: 360px;
+    }
+}
+
+/* 게임이 진행되는 동안에는 시작 버튼을 숨긴다 (WAITING·END 에서만 보임. JS 가 인라인으로 display 를 정하므로 !important) */
+body.mf-room[data-phase="NIGHT"] #hostArea,
+body.mf-room[data-phase="DAY"] #hostArea,
+body.mf-room[data-phase="VOTE"] #hostArea,
+body.mf-room[data-phase="DEFENSE"] #hostArea {
+    display: none !important;
+}
