@@ -1,148 +1,171 @@
+// 노래 퀴즈 로비 - 방 목록(플레이리스트), 방 만들기, 입장, 친구 패널
+
 // 이 페이지는 자체 웹소켓이 있어 config.js 의 접속 연결을 생략
 window.HAS_OWN_SOCKET = true;
 
 const ROOMS_API = `${API_BASE}/rooms`;
 
-// 로그인 확인·인증 헤더·로그아웃은 js/common/api.js
-if (requireLogin()) {
-    const myInfoElem = document.getElementById('myInfo');
-    if (myInfoElem) myInfoElem.innerText = localStorage.getItem('nickname');
-}
+const roomListEl = document.getElementById('roomList');
+const createRoomModal = document.getElementById('createRoomModal');
+const createRoomForm = document.getElementById('createRoomForm');
 
 let stompClient = null;
 
-window.onload = function() {
-    fetchRooms();
-    connectLobbySocket();
-    startLobbyFriendPanel();
-};
+// ---------------- 방 목록 ----------------
 
-// 방 목록 불러오기 (GET)
-async function fetchRooms() {
-    try {
-        const response = await fetch(ROOMS_API, {
-            method: 'GET',
-            headers: authHeaders()
-        });
+const ROOM_STATUS_TEXT = {WAITING: '대기 중', PLAYING: '게임 중', END: '종료'};
 
-        // 401(인증 만료)은 config.js 에서 공통 처리
-        if (response.ok) {
-            const rooms = await response.json();
-            renderRoomList(rooms);
-        }
-    } catch (error) {
-        console.error("방 목록 불러오기 실패:", error);
-    }
+function showRoomListMessage(icon, text) {
+    const note = document.createElement('div');
+    note.className = 'empty-note';
+    const big = document.createElement('div');
+    big.className = 'big';
+    big.textContent = icon;
+    note.append(big, text);
+    roomListEl.replaceChildren(note);
 }
 
-// 방 목록 HTML 테이블 렌더링
-function renderRoomList(rooms) {
-    const tbody = document.getElementById('roomListTable');
-    if (!tbody) return;
-    tbody.innerHTML = '';
+/** 한 줄: LP + 방 제목/장르/문제 수 + 자리(점) + 상태 + 입장 */
+function createRoomRow(room) {
+    const full = room.currentPlayers >= room.maxPlayers;
+    const playing = room.roomStatus !== 'WAITING';
 
+    const row = document.createElement('div');
+    row.className = 'track' + (playing ? ' playing' : '');
+
+    const disc = document.createElement('div');
+    disc.className = 'disc';
+
+    const info = document.createElement('div');
+    const name = document.createElement('div');
+    name.className = 'track-name';
+    name.textContent = room.roomName;
+    name.title = room.roomName;
+    const meta = document.createElement('div');
+    meta.className = 'track-meta';
+    const genre = document.createElement('span');
+    genre.className = 'mz-badge';
+    genre.textContent = room.genre || '전체';
+    const count = document.createElement('span');
+    count.className = 'mz-badge muted';
+    count.textContent = `🎵 ${room.musicCount}문제`;
+    meta.append(genre, count);
+    info.append(name, meta);
+
+    const seats = document.createElement('div');
+    seats.className = 'seats';
+    for (let i = 0; i < room.maxPlayers; i++) {
+        const seat = document.createElement('span');
+        seat.className = 'seat' + (i < room.currentPlayers ? ' on' : '');
+        seats.appendChild(seat);
+    }
+    const seatCount = document.createElement('span');
+    seatCount.className = 'seat-count';
+    seatCount.textContent = `${room.currentPlayers}/${room.maxPlayers}`;
+    seats.appendChild(seatCount);
+
+    const status = document.createElement('span');
+    status.className = 'mz-badge status ' + (playing ? 'pink' : 'green');
+    status.textContent = ROOM_STATUS_TEXT[room.roomStatus] || '대기 중';
+
+    const joinBtn = document.createElement('button');
+    joinBtn.type = 'button';
+    joinBtn.className = 'mz-btn pink small';
+    joinBtn.textContent = full ? '가득 참' : (playing ? '진행 중' : '입장');
+    joinBtn.disabled = full || playing;
+    joinBtn.addEventListener('click', () => enterRoom(room.roomId));
+
+    row.append(disc, info, seats, status, joinBtn);
+    return row;
+}
+
+function renderRoomList(rooms) {
     if (!rooms || rooms.length === 0) {
-        tbody.innerHTML = '<tr><td colspan="6">생성된 방이 없습니다. 방을 만들어보세요!</td></tr>';
+        showRoomListMessage('🎶', '아직 열린 방이 없어요. 첫 방을 만들어 보세요!');
         return;
     }
-
-    rooms.forEach(room => {
-        const tr = document.createElement('tr');
-
-        tr.innerHTML = `
-            <td>#${room.roomId}</td>
-            <td style="font-weight: 600; text-align: left; padding-left: 20px;">${escapeHtml(room.roomName)}</td>
-            <td><span class="genre-badge">${escapeHtml(room.genre || '전체')}</span></td>
-            <td><b style="color:#00F2FE;">${room.currentPlayers}</b> / ${room.maxPlayers}</td>
-            <td style="color: ${room.roomStatus === 'WAITING' ? '#00FF87' : '#FF007F'};">${room.roomStatus || 'WAITING'}</td>
-            <td>
-                <button class="neon-btn neon-btn-pink" style="padding: 6px 14px; font-size: 13px;" onclick="enterRoom(${room.roomId})">입장</button>
-            </td>
-        `;
-
-        tbody.appendChild(tr);
-    });
+    roomListEl.replaceChildren(...rooms.map(createRoomRow));
 }
 
-// 방 생성 요청 (POST)
-const createRoomForm = document.getElementById('createRoomForm');
-if (createRoomForm) {
-    createRoomForm.addEventListener('submit', async (e) => {
-        e.preventDefault();
-
-        const createData = {
-            roomName: document.getElementById('roomName').value,
-            maxPlayers: parseInt(document.getElementById('maxPlayers').value),
-            password: document.getElementById('password').value,
-            genre: document.getElementById('genre').value,
-            musicCount: parseInt(document.getElementById('musicCount').value),
-            startYear: parseInt(document.getElementById('startYear').value),
-            endYear: parseInt(document.getElementById('endYear').value)
-        };
-
-        try {
-            const response = await fetch(ROOMS_API, {
-                method: 'POST',
-                headers: authHeaders(true),
-                body: JSON.stringify(createData)
-            });
-
-            if (response.ok) {
-                const roomResponse = await response.json();
-                alert(`방이 생성되었습니다!`);
-                window.location.href = `game.html?roomId=${roomResponse.roomId}`;
-            } else {
-                const errorMsg = await readErrorMessage(response);
-                alert("방 생성 실패: " + errorMsg);
-            }
-
-        } catch (error) {
-            console.error("방 생성 에러:", error);
+async function fetchRooms() {
+    try {
+        const response = await fetch(ROOMS_API, {method: 'GET', headers: authHeaders()});
+        // 401(인증 만료)은 config.js 에서 공통 처리
+        if (response.ok) {
+            renderRoomList(await response.json());
         }
-    });
+    } catch (error) {
+        showRoomListMessage('⚠️', '방 목록을 불러오지 못했어요.');
+    }
 }
 
-// 방 입장 요청 (POST)
+// ---------------- 방 만들기·입장 ----------------
+
+async function createRoom(event) {
+    event.preventDefault();
+
+    const createData = {
+        roomName: document.getElementById('roomName').value,
+        maxPlayers: parseInt(document.getElementById('maxPlayers').value),
+        password: document.getElementById('password').value,
+        genre: document.getElementById('genre').value,
+        musicCount: parseInt(document.getElementById('musicCount').value),
+        startYear: parseInt(document.getElementById('startYear').value),
+        endYear: parseInt(document.getElementById('endYear').value)
+    };
+
+    try {
+        const response = await fetch(ROOMS_API, {
+            method: 'POST',
+            headers: authHeaders(true),
+            body: JSON.stringify(createData)
+        });
+        if (response.ok) {
+            const room = await response.json();
+            window.location.href = `game.html?roomId=${room.roomId}`;
+        } else {
+            alert('방 생성 실패: ' + await readErrorMessage(response));
+        }
+    } catch (error) {
+        alert('방 생성 중 오류가 발생했습니다.');
+    }
+}
+
 async function enterRoom(roomId) {
     try {
-        const response = await fetch(`${ROOMS_API}/${roomId}/enter`, {
-            method: 'POST',
-            headers: authHeaders()
-        });
-
+        const response = await fetch(`${ROOMS_API}/${roomId}/enter`, {method: 'POST', headers: authHeaders()});
         if (response.ok) {
             window.location.href = `game.html?roomId=${roomId}`;
         } else {
-            const errorMsg = await readErrorMessage(response);
-            alert("입장 실패: " + errorMsg);
+            alert('입장 실패: ' + await readErrorMessage(response));
+            fetchRooms();
         }
-
     } catch (error) {
-        console.error("입장 에러:", error);
+        alert('입장 중 오류가 발생했습니다.');
     }
 }
 
-// 친구 패널: 조회·갱신은 js/common/friendPanel.js, 여기서는 이 페이지의 모양(색)만 정한다
-const LOBBY_FRIEND_COLORS = {
-    ONLINE:  {dot: '#2ecc71', name: 'color: #FFF; font-weight: 600;'},
-    IN_ROOM: {dot: '#f39c12', name: 'color: #FFF; font-weight: 600;'},
-    PLAYING: {dot: '#e74c3c', name: 'color: #FF007F; font-weight: 600;'},
-    OFFLINE: {dot: '#777',    name: 'color: #777;'}
-};
+// ---------------- 친구 패널 ----------------
+// 조회·갱신은 js/common/friendPanel.js, 여기서는 이 페이지의 모양만 정한다 (색은 muzik.css 의 .led/.name 클래스)
 
 function renderLobbyFriend(friend, statusText) {
-    const colors = LOBBY_FRIEND_COLORS[friend.status] || LOBBY_FRIEND_COLORS.OFFLINE;
-
     const item = document.createElement('div');
     item.className = 'friend-item';
-    item.style.cssText = 'display: flex; align-items: center; justify-content: space-between; padding: 10px 12px; border-bottom: 1px solid rgba(255, 255, 255, 0.05);';
-    item.innerHTML = `
-        <div style="display: flex; align-items: center; gap: 10px;">
-            <span style="width: 8px; height: 8px; border-radius: 50%; background-color: ${colors.dot}; display: inline-block;"></span>
-            <span style="${colors.name}">${escapeHtml(friend.friendNickname)}</span>
-        </div>
-        <span style="font-size: 11px; color: ${colors.dot}; font-weight: 500;">${statusText}</span>
-    `;
+
+    const who = document.createElement('div');
+    who.className = 'friend-who';
+    const led = document.createElement('span');
+    led.className = `led ${friend.status}`;
+    const name = document.createElement('span');
+    name.className = `name ${friend.status}`;
+    name.textContent = friend.friendNickname;
+    who.append(led, name);
+
+    const state = document.createElement('span');
+    state.className = 'friend-state';
+    state.textContent = statusText;
+
+    item.append(who, state);
     return item;
 }
 
@@ -150,23 +173,47 @@ function startLobbyFriendPanel() {
     startFriendPanel({
         container: document.getElementById('friendList'),
         renderFriend: renderLobbyFriend,
-        emptyHtml: '<div style="color: #888; font-size: 13px; text-align: center; padding: 20px 0;">등록된 친구가 없습니다.<br>상단 [관리]에서 친구를 추가해보세요!</div>',
-        errorHtml: '<div style="color: #FF007F; font-size: 12px; text-align: center; padding: 15px 0;">목록을 불러오지 못했습니다.</div>'
+        emptyHtml: '<div class="friend-note">등록된 친구가 없습니다.<br>[관리]에서 친구를 추가해보세요!</div>',
+        errorHtml: '<div class="friend-note error">목록을 불러오지 못했습니다.</div>'
     });
 }
 
-// 로비 웹소켓 연결
+// ---------------- 로비 웹소켓 (방 목록 실시간 갱신) ----------------
+
 function connectLobbySocket() {
     const socket = new SockJS(`${SERVER_URL}/ws`);
     stompClient = Stomp.over(socket);
     stompClient.debug = null;
 
-    stompClient.connect(stompHeaders(), function (frame) {
+    stompClient.connect(stompHeaders(), function () {
         stompClient.subscribe('/topic/lobby', function (message) {
-            const updatedRooms = JSON.parse(message.body);
-            renderRoomList(updatedRooms);
+            renderRoomList(JSON.parse(message.body));
         });
-    }, function(error) {
-        console.error("로비 웹소켓 연결 에러:", error);
+    }, function () {
+        // 연결이 끊겨도 [새로고침]으로 목록을 볼 수 있다
     });
+}
+
+// ---------------- 시작 ----------------
+
+document.getElementById('refreshBtn').addEventListener('click', fetchRooms);
+document.getElementById('createRoomBtn').addEventListener('click', () => createRoomModal.classList.add('show'));
+document.getElementById('cancelCreateBtn').addEventListener('click', () => createRoomModal.classList.remove('show'));
+createRoomModal.addEventListener('click', event => {
+    if (event.target === createRoomModal) {
+        createRoomModal.classList.remove('show');
+    }
+});
+createRoomForm.addEventListener('submit', createRoom);
+document.getElementById('gameMenuBtn').addEventListener('click', () => { window.location.href = 'index.html'; });
+document.getElementById('myInfoBtn').addEventListener('click', () => { window.location.href = 'mypage.html'; });
+document.getElementById('friendManageBtn').addEventListener('click', () => { window.location.href = 'friend.html'; });
+document.getElementById('logoutBtn').addEventListener('click', logout);
+
+// 로그인 확인·인증 헤더·로그아웃은 js/common/api.js
+if (requireLogin()) {
+    document.getElementById('myInfo').textContent = localStorage.getItem('nickname') || '';
+    fetchRooms();
+    connectLobbySocket();
+    startLobbyFriendPanel();
 }

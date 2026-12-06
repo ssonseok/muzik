@@ -2,112 +2,93 @@
 <html lang="ko">
 <head>
     <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>AZIT MUZIK CLUB - 대기실</title>
-    <link rel="stylesheet" href="club.css">
+    <link rel="stylesheet" href="muzik.css">
     <script src="https://cdnjs.cloudflare.com/ajax/libs/sockjs-client/1.6.1/sockjs.min.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/stomp.js/2.3.3/stomp.min.js"></script>
 </head>
-<body>
+<body class="mz-body">
 
-<header class="club-header">
-    <div class="brand-logo">AZIT MUZIK CLUB</div>
-    <div class="user-profile-bar">
-        <span class="welcome-text"><b id="myInfo">불러오는 중...</b>님 환영합니다!</span>
-        <button class="neon-btn neon-btn-dark" onclick="location.href='index.html'">게임 메뉴</button>
-        <button class="neon-btn neon-btn-dark" onclick="location.href='mypage.html'">내 정보</button>
-        <button class="neon-btn neon-btn-dark" onclick="logout()">로그아웃</button>
+<header class="mz-header">
+    <div class="mz-logo">🎧 AZIT MUZIK <span class="sub">CLUB</span></div>
+    <div class="mz-bar">
+        <span><b id="myInfo">불러오는 중...</b>님 환영합니다!</span>
+        <button type="button" class="mz-btn small" id="gameMenuBtn">게임 메뉴</button>
+        <button type="button" class="mz-btn small" id="myInfoBtn">내 정보</button>
+        <button type="button" class="mz-btn small" id="logoutBtn">로그아웃</button>
     </div>
 </header>
 
-<div class="club-container">
+<div class="mz-lobby">
 
-    <main class="main-content">
-        <div class="content-header">
-            <div class="section-title">ROOMS</div>
-            <div>
-                <button class="neon-btn neon-btn-cyan" onclick="fetchRooms()">🔄 새로고침</button>
-                <button class="neon-btn neon-btn-pink" onclick="openCreateModal()">+ 새 방 만들기</button>
+    <main class="mz-panel">
+        <div class="mz-head">
+            <div class="mz-title">ROOMS</div>
+            <div class="mz-bar">
+                <button type="button" class="mz-btn cyan" id="refreshBtn">🔄 새로고침</button>
+                <button type="button" class="mz-btn pink" id="createRoomBtn">+ 새 방 만들기</button>
             </div>
         </div>
 
-        <div class="table-container">
-            <table class="club-table">
-                <thead>
-                <tr>
-                    <th>NO</th>
-                    <th>방 제목</th>
-                    <th>장르</th>
-                    <th>인원</th>
-                    <th>상태</th>
-                    <th>입장</th>
-                </tr>
-                </thead>
-                <tbody id="roomListTable">
-                <tr>
-                    <td colspan="6">생성된 방이 없습니다. 방을 만들어보세요!</td>
-                </tr>
-                </tbody>
-            </table>
+        <div class="track-list" id="roomList">
+            <div class="empty-note">방 목록을 불러오는 중...</div>
         </div>
     </main>
 
-    <aside class="sidebar">
-        <div class="section-title" style="display: flex; justify-content: space-between; align-items: center;">
-            <span>FRIENDS</span>
-            <button class="neon-btn neon-btn-dark" style="padding: 4px 10px; font-size: 12px;" onclick="location.href='friend.html'">관리 ⚙️</button>
+    <aside class="mz-panel">
+        <div class="mz-head">
+            <div class="mz-title">FRIENDS</div>
+            <button type="button" class="mz-btn small" id="friendManageBtn">관리 ⚙️</button>
         </div>
-
-        <div class="friend-list" id="friendList">
-            <div style="color: #888; font-size: 13px; text-align: center; padding: 20px 0;">친구 목록 불러오는 중...</div>
+        <div class="side-list" id="friendList">
+            <div class="friend-note">친구 목록 불러오는 중...</div>
         </div>
     </aside>
 
 </div>
 
 <div class="modal-overlay" id="createRoomModal">
-    <div class="modal-content">
-        <h3 style="margin-bottom: 20px; color: #FF007F;">새 게임방 만들기</h3>
+    <div class="modal-box">
+        <h3>🎶 새 게임방 만들기</h3>
         <form id="createRoomForm">
-            <div class="form-group">
-                <label>방 제목</label>
-                <input type="text" id="roomName" class="form-control" placeholder="방제목은 필수입니다!" required>
+            <div class="form-row">
+                <label for="roomName">방 제목</label>
+                <input type="text" id="roomName" class="mz-input" placeholder="방 제목을 입력하세요" maxlength="30" required>
             </div>
-            <div class="form-group">
-                <label>최대 인원수</label>
-                <input type="number" id="maxPlayers" class="form-control" value="4" min="2" max="8" required>
+            <div class="form-row">
+                <label for="maxPlayers">최대 인원수</label>
+                <input type="number" id="maxPlayers" class="mz-input" value="4" min="2" max="8" required>
             </div>
-            <div class="form-group" style="display: none;">
-                <label>비밀번호</label>
-                <input type="password" id="password" class="form-control" value="">
-            </div>
-            <div class="form-group">
-                <label>장르</label>
-                <select id="genre" class="form-control">
+            <input type="hidden" id="password" value="">
+            <div class="form-row">
+                <label for="genre">장르</label>
+                <select id="genre" class="mz-input">
                     <option value="발라드">발라드</option>
                     <option value="K-POP">K-POP</option>
                     <option value="투니버스">투니버스</option>
                 </select>
             </div>
-            <div class="form-group">
-                <label>문제 개수</label>
-                <select id="musicCount" class="form-control">
+            <div class="form-row">
+                <label for="musicCount">문제 개수</label>
+                <select id="musicCount" class="mz-input">
                     <option value="10" selected>10 문제</option>
                     <option value="20">20 문제</option>
                     <option value="30">30 문제</option>
                     <option value="50">50 문제</option>
                 </select>
             </div>
-            <div class="form-group">
+            <div class="form-row">
                 <label>발매 연도 범위</label>
-                <div style="display: flex; gap: 10px; align-items: center;">
-                    <input type="number" id="startYear" class="form-control" value="1990" min="1970" max="2026"> 년 ~
-                    <input type="number" id="endYear" class="form-control" value="2026" min="1970" max="2026"> 년
+                <div class="inline">
+                    <input type="number" id="startYear" class="mz-input" value="1990" min="1970" max="2026"> 년 ~
+                    <input type="number" id="endYear" class="mz-input" value="2026" min="1970" max="2026"> 년
                 </div>
             </div>
 
-            <div style="display: flex; gap: 10px; margin-top: 25px;">
-                <button type="button" class="neon-btn neon-btn-dark" style="flex: 1;" onclick="closeCreateModal()">취소</button>
-                <button type="submit" class="neon-btn neon-btn-pink" style="flex: 1;">방 생성하기</button>
+            <div class="modal-actions">
+                <button type="button" class="mz-btn" id="cancelCreateBtn">취소</button>
+                <button type="submit" class="mz-btn pink">방 생성하기</button>
             </div>
         </form>
     </div>
@@ -117,14 +98,5 @@
 <script src="js/common/api.js"></script>
 <script src="js/common/friendPanel.js"></script>
 <script src="js/games/muzik/lobby.js"></script>
-<script>
-    // 모달 제어 전용 소형 함수
-    function openCreateModal() {
-        document.getElementById('createRoomModal').style.display = 'flex';
-    }
-    function closeCreateModal() {
-        document.getElementById('createRoomModal').style.display = 'none';
-    }
-</script>
 </body>
 </html>
