@@ -2,59 +2,92 @@
 <html lang="ko">
 <head>
     <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>AZIT MUZIK - 게임방</title>
-    <link rel="stylesheet" href="club.css">
+    <link rel="stylesheet" href="muzik.css">
     <script src="https://cdnjs.cloudflare.com/ajax/libs/sockjs-client/1.6.1/sockjs.min.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/stomp.js/2.3.3/stomp.min.js"></script>
     <script src="https://www.youtube.com/iframe_api"></script>
 </head>
-<body>
+<body class="mz-body">
 
-<header class="club-header">
-    <div class="brand-logo">AZIT MUZIK <span id="roomTitle" style="display: none;"></span></div>
-    <div class="user-profile-bar">
-        <span class="welcome-text">Player: <b id="myInfo">불러오는 중...</b></span>
-        <button class="neon-btn neon-btn-dark" onclick="leaveRoom()" style="border-color: #FF007F; color: #FF007F;">방 나가기</button>
+<header class="mz-header">
+    <div class="mz-logo">🎧 AZIT MUZIK <span class="sub" id="roomTitle"></span></div>
+    <div class="mz-bar">
+        <span>Player <b id="myInfo">불러오는 중...</b></span>
+        <button type="button" class="mz-btn danger small" id="leaveBtn">방 나가기</button>
     </div>
 </header>
 
-<div class="game-container">
+<div class="mz-room">
 
-    <div class="game-control-bar">
-        <div style="display: flex; align-items: center; gap: 15px;">
-            <button id="startBtn" class="neon-btn neon-btn-pink" onclick="sendStart()">🎮 게임 시작</button>
-            <span id="gameStatusText" class="status-badge">대기 중...</span>
+    <main class="booth">
+
+        <!-- 턴테이블: 재생 중이면 LP 가 돌고 이퀄라이저가 움직인다 -->
+        <section class="mz-panel">
+            <div class="deck" id="deck">
+                <div class="turntable"><div class="vinyl">🎵</div></div>
+                <div class="now">
+                    <div class="now-label">NOW PLAYING</div>
+                    <div class="now-status" id="gameStatusText">대기 중...</div>
+                    <div class="eq" aria-hidden="true">
+                        <span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span>
+                    </div>
+                    <div class="progress">
+                        <div class="progress-track"><div class="progress-fill" id="progressFill"></div></div>
+                        <div class="progress-text" id="progressText">- / -</div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="controls">
+                <div class="mz-bar">
+                    <button type="button" class="mz-btn pink big" id="startBtn">🎮 게임 시작</button>
+                    <button type="button" class="mz-btn yellow" id="skipBtn">⏭ 스킵 투표</button>
+                </div>
+                <div class="volume">
+                    <span>🔊</span>
+                    <input type="range" id="volumeSlider" min="0" max="100" value="50" aria-label="볼륨">
+                    <span class="value" id="volumeValue">50%</span>
+                </div>
+            </div>
+
+            <div id="playerContainer" hidden>
+                <div id="youtubePlayer"></div>
+            </div>
+        </section>
+
+        <!-- 점수판 -->
+        <section class="mz-panel">
+            <div class="mz-head">
+                <div class="mz-title">SCOREBOARD</div>
+                <span class="mz-badge muted" id="playerCount"></span>
+            </div>
+            <div class="scoreboard" id="scoreboard">
+                <div class="empty-note">참가자를 불러오는 중...</div>
+            </div>
+        </section>
+
+    </main>
+
+    <aside class="mz-panel chat-panel">
+        <div class="mz-head">
+            <div class="mz-title">LIVE CHAT & ANSWER</div>
         </div>
-
-        <div class="volume-control">
-            <span>🔊</span>
-            <input type="range" id="volumeSlider" min="0" max="100" value="50" oninput="changeVolume(this.value)">
-            <span id="volumeValue" style="min-width: 40px; font-size: 13px;">50%</span>
-        </div>
-    </div>
-
-    <div id="playerContainer" style="display: none;">
-        <div id="youtubePlayer"></div>
-    </div>
-
-    <div class="chat-container">
-        <div class="section-title" style="margin-bottom: 12px;">💬 LIVE CHAT & ANSWER</div>
 
         <div id="chatBox" class="chat-box">
-            <div class="chat-notice">
-                <strong style="color: #FF007F;">[알림]</strong> 안녕하세요! 모든 음악의 정답은 한글로만 입력해 주셔야 합니다.
-                띄어쓰기는 상관없습니다!<br>
-                style="color: #AAA;">(예: Gee -> 지, / Touch My Body -> 터치마이바디 or 터치 마이 바디)<br>
-                빠른 시일 내에 영문 정답도 인식될 수 있도록 기능 업데이트하겠습니다. 감사합니다.
+            <div class="guide">
+                <b>정답은 한글로</b> 입력해 주세요. 띄어쓰기는 상관없어요!
+                <span class="example">예) Gee → 지 / Touch My Body → 터치마이바디 (터치 마이 바디도 OK)</span>
+                <span class="example">영문 정답도 인식되도록 업데이트할 예정이에요.</span>
             </div>
         </div>
 
         <form id="chatForm" class="chat-form">
-            <input type="text" id="chatInput" class="chat-input" placeholder="정답 또는 채팅 메시지 입력..." autocomplete="off" required>
-            <button type="submit" class="neon-btn neon-btn-pink">전송</button>
-            <button type="button" class="neon-btn neon-btn-yellow" onclick="sendSkip()">스킵</button>
+            <input type="text" id="chatInput" class="mz-input" placeholder="정답 또는 채팅 메시지 입력..." autocomplete="off" required>
+            <button type="submit" class="mz-btn pink">전송</button>
         </form>
-    </div>
+    </aside>
 
 </div>
 
