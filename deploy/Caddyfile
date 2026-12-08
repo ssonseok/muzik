@@ -1,0 +1,5 @@
+# DOMAIN 이 실제 도메인이면 Let's Encrypt 인증서를 자동 발급, localhost 면 로컬 테스트용
+{$DOMAIN:localhost} {
+	encode gzip
+	reverse_proxy app:8080
+}

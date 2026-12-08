@@ -39,3 +39,6 @@ out/
 ### Secret Files ###
 src/main/resources/application.properties
 src/main/resources/application.yml
+
+### Deploy secrets ###
+.env
