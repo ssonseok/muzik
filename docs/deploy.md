@@ -20,3 +20,9 @@ docker compose down -v    # 데이터까지 지우기
 ## 기존 DB 이전
 - 새 테이블은 `ddl-auto=update` 가 만든다. 옛 노래 퀴즈 기록은 `docs/migration/muzik-legacy-records.sql` 을 1회 실행 (파일 상단 확인 쿼리 먼저).
 - 로컬 MySQL 8.0 컨테이너에서 가짜 옛 기록 3판(동점 포함)으로 이관 결과를 검증했다.
+
+## 백업·복구
+- `deploy/backup.sh` 가 DB 를 덤프해 `~/backups/muzik-날짜.sql.gz` 로 저장하고 14일 지난 것을 지운다. 실패하면 쓰다 만 파일을 남기지 않고 오류 코드로 끝난다.
+- 서버 cron 으로 매일 새벽 4시에 실행: `0 4 * * * /home/ubuntu/muzik/deploy/backup.sh >> /home/ubuntu/backup.log 2>&1`
+- 복구: `zcat 백업파일.sql.gz | docker compose exec -T db sh -c 'mysql -uroot -p"$MYSQL_ROOT_PASSWORD" muzik'`
+- 같은 서버 디스크에만 두면 서버가 사라질 때 같이 잃으므로, 중요해지면 S3 로 복사한다 (다음 단계).
