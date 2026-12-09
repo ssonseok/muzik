@@ -1,49 +1,63 @@
-/* 내 정보·친구 관리: 마피아 테마 - 어둡고 차분한 세리프 (마피아 로비 색. 나중에 이 파일만 고치면 된다) */
+/* 내 정보·친구 관리: 마피아 테마 - mafia.css 와 같은 팔레트 (잭 더 리퍼 / 1888 런던). 이 파일만 고치면 모양이 바뀐다 */
+@import url('https://fonts.googleapis.com/css2?family=Nanum+Myeongjo:wght@400;700;800&family=Playfair+Display:wght@500;700;900&display=swap');
 
 :root {
-    --font: Georgia, 'Times New Roman', serif;
-    --text: #d6d0c5;
-    --muted: #8f8577;
-    --bg: radial-gradient(circle at 50% 20%, rgba(90, 20, 20, 0.18), transparent 45%),
-          linear-gradient(135deg, #0b0b0b 0%, #151515 50%, #090909 100%);
-    --accent: #8f3b3b;
-    --focus-ring: rgba(143, 59, 59, 0.35);
+    --font: 'Nanum Myeongjo', 'Playfair Display', Georgia, 'Times New Roman', serif;
+    --text: #e8dcc2;
+    --muted: #a39781;
+    --bg: radial-gradient(ellipse 70% 45% at 50% -5%, rgba(176, 141, 87, 0.12), transparent 70%),
+          radial-gradient(ellipse 80% 40% at 20% 105%, rgba(142, 27, 27, 0.14), transparent 70%),
+          linear-gradient(180deg, #0d0b09 0%, #130f0c 60%, #0a0807 100%);
+    --accent: #b08d57;
+    --focus-ring: rgba(242, 178, 92, 0.2);
 
-    --header-bg: rgba(8, 8, 8, 0.96);
-    --header-border: 1px solid #4a3b32;
-    --logo-color: #c8b9a3;
-    --logo-shadow: 2px 2px 4px #000;
-    --title-color: #c8b9a3;
+    --header-bg: linear-gradient(180deg, rgba(10, 8, 6, 0.97), rgba(18, 14, 10, 0.92));
+    --header-border: 1px solid #5f4d33;
+    --logo-color: #e8dcc2;
+    --logo-shadow: 0 2px 0 #000, 0 0 22px rgba(176, 141, 87, 0.25);
+    --title-color: #e8dcc2;
 
-    --card-bg: rgba(18, 16, 14, 0.9);
-    --card-border: 1px solid #4a3b32;
-    --card-radius: 4px;
-    --card-shadow: 0 4px 20px rgba(0, 0, 0, 0.6);
+    --card-bg: rgba(22, 17, 13, 0.9);
+    --card-border: 1px solid #5f4d33;
+    --card-radius: 0;
+    --card-shadow: inset 0 0 0 4px #100c09, inset 0 0 0 5px rgba(95, 77, 51, 0.55), 0 10px 30px rgba(0, 0, 0, 0.5);
 
-    --btn-bg: #1a1714;
-    --btn-text: #c8b9a3;
-    --btn-border: 1px solid #4a3b32;
-    --btn-radius: 3px;
+    --btn-bg: rgba(255, 255, 255, 0.03);
+    --btn-text: #e8dcc2;
+    --btn-border: 1px solid #5f4d33;
+    --btn-radius: 2px;
     --btn-shadow: none;
-    --primary-bg: #6e1f1f;
-    --primary-text: #f1e6d4;
-    --primary-border: 1px solid #8f3b3b;
+    --primary-bg: linear-gradient(180deg, #a11f1f, #6f1212);
+    --primary-text: #f6e7d0;
+    --primary-border: 1px solid #b03030;
+    --primary-shadow: 0 0 14px rgba(160, 30, 30, 0.35);
 
-    --input-bg: #0f0d0b;
-    --input-border: 1px solid #4a3b32;
-    --line: 1px solid #2c2520;
+    --input-bg: #0e0b09;
+    --input-border: 1px solid #5f4d33;
+    --line: 1px dashed #3a2f23;
 
     --tab-bg: #14110f;
-    --tab-border: 1px solid #3a2f28;
-    --tab-active-bg: #3a1616;
-    --tab-active-text: #f1e6d4;
-    --tab-active-border: 1px solid #8f3b3b;
+    --tab-border: 1px solid #3a2f23;
+    --tab-active-bg: rgba(142, 27, 27, 0.35);
+    --tab-active-text: #f6e7d0;
+    --tab-active-border: 1px solid #c0392b;
+    --tab-active-shadow: 0 0 14px rgba(190, 40, 40, 0.3);
 
-    --value: #c8b9a3;
+    --value: #f2b25c;
     --meter-track: #26201b;
-    --meter-fill: linear-gradient(90deg, #6e1f1f, #b0553f);
+    --meter-fill: linear-gradient(90deg, #6e1f1f, #c0392b);
 }
 
 .tp-logo {
-    letter-spacing: 4px;
+    font-family: 'Playfair Display', 'Nanum Myeongjo', Georgia, serif;
+    letter-spacing: 6px;
+}
+
+.tp-logo small {
+    letter-spacing: 3px;
+    color: #b08d57;
+}
+
+.tp-card-title {
+    letter-spacing: 3px;
 }

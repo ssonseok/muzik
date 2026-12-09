@@ -23,10 +23,7 @@ function handlePoliceInvestigationResult(data) {
     messageElement.textContent =
         `🔎 [경찰 조사] ${resultMessage}`;
 
-    // 경찰 조사 결과 전용 스타일
-    messageElement.style.fontWeight = 'bold';
-    messageElement.style.color = '#d4a017';
-    messageElement.style.margin = '5px 0';
+    messageElement.className = 'chat-msg system';   // 경찰 조사 결과
 
     chatMessages.appendChild(messageElement);
 
@@ -47,8 +44,7 @@ function handleSoldierShieldMessage(data) {
     messageElement.textContent =
         `${data.message}`;
 
-    messageElement.style.fontWeight = 'bold';
-    messageElement.style.margin = '5px 0';
+    messageElement.className = 'chat-msg system';
 
     chatMessages.appendChild(messageElement);
 

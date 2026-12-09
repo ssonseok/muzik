@@ -78,33 +78,63 @@ function applyMyHostFromParticipants(participants) {
 }
 
 function renderParticipants(participants) {
-    playerList.innerHTML = '';
     playerCount.textContent = `${participants.length}명`;
 
-    participants.forEach(participant => {
+    playerList.replaceChildren(...participants.map(participant => {
 
-        const playerElement = document.createElement('div');
+        const row = document.createElement('div');
+        row.className = 'suspect';
+        row.dataset.initial = participant.nickname.charAt(0);
+        row.dataset.participantId = participant.participantId;
 
-        let text = participant.nickname;
-
-        if (participant.host) {
-            text += ' (방장)';
+        if (participant.participantId === myParticipantId) {
+            row.classList.add('me');
         }
-
         if (participant.left) {
-            text += ' (탈주)';
+            row.classList.add('left');
         } else if (!participant.alive) {
-            text += ' (사망)';
+            row.classList.add('dead');
         }
 
-        playerElement.textContent = text;
+        const info = document.createElement('div');
+        const name = document.createElement('span');
+        name.className = 'name';
+        name.textContent = participant.nickname;
+        info.appendChild(name);
 
-        playerList.appendChild(playerElement);
-    });
+        const tags = [];
+        if (participant.host) {
+            tags.push('👑 방장');
+        }
+        if (participant.participantId === myParticipantId) {
+            tags.push('나');
+        }
+        if (participant.left) {
+            tags.push('탈주');
+        } else if (!participant.alive) {
+            tags.push('사망');
+        }
+        if (tags.length > 0) {
+            const tagLine = document.createElement('span');
+            tagLine.className = 'tags';
+            tagLine.textContent = tags.join(' · ');
+            info.appendChild(tagLine);
+        }
+
+        row.appendChild(info);
+        return row;
+    }));
 }
+
+/** 서버 직업 코드 -> 화면 표시 이름 */
+const ROLE_LABELS = {MAFIA: '마피아', POLICE: '경찰', DOCTOR: '의사', SOLDIER: '군인', CITIZEN: '시민'};
 
 function renderMyInfo(data) {
     myParticipantId = data.participantId;
+
+    // 내 정보가 목록보다 늦게 도착해도 "나" 표시가 맞도록
+    document.querySelectorAll('.suspect').forEach(row =>
+        row.classList.toggle('me', Number(row.dataset.participantId) === myParticipantId));
 
     myNickname.textContent = data.nickname;
     myInfoNickname.textContent = data.nickname;
@@ -146,7 +176,7 @@ function renderMyInfo(data) {
     // ================================
 
     if (data.mafiaRole) {
-        myRole.textContent = data.mafiaRole;
+        myRole.textContent = ROLE_LABELS[data.mafiaRole] || data.mafiaRole;
     } else {
         myRole.textContent = '게임 시작 후 공개';
     }
@@ -169,6 +199,7 @@ function renderMyInfo(data) {
 
     if (data.gamePhase) {
         gamePhase.textContent = data.gamePhase;
+        document.body.dataset.phase = data.gamePhase;
     }
 
     renderNightAction();

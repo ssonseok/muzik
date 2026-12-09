@@ -1,0 +1,10 @@
+.git
+.gradle
+.idea
+build
+out
+*.iml
+# 로컬 개발용 설정/비밀값은 이미지에 넣지 않는다
+src/main/resources/application.properties
+src/main/resources/application.yml
+.env

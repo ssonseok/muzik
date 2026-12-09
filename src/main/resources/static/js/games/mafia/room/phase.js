@@ -7,6 +7,7 @@ function handlePhase(data) {
     if (!phase) return;
 
     gamePhase.textContent = phase;
+    document.body.dataset.phase = phase;   // CSS 가 단계별로 보이는 요소를 정한다 (예: 게임 중에는 시작 버튼 숨김)
 
     hideAllGameAreas();
     gameAreaPanel.classList.remove(
