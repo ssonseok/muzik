@@ -1,0 +1,107 @@
+{
+  "title": "muzik 서버 개요",
+  "uid": "muzik-overview",
+  "schemaVersion": 39,
+  "version": 1,
+  "refresh": "5s",
+  "time": { "from": "now-15m", "to": "now" },
+  "panels": [
+    {
+      "id": 1, "type": "timeseries", "title": "초당 요청 수 (RPS)",
+      "gridPos": { "x": 0, "y": 0, "w": 12, "h": 8 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "fieldConfig": { "defaults": { "unit": "reqps" }, "overrides": [] },
+      "targets": [
+        { "refId": "A", "legendFormat": "전체", "expr": "sum(rate(http_server_requests_seconds_count[1m]))" }
+      ]
+    },
+    {
+      "id": 2, "type": "timeseries", "title": "응답 시간 p50 / p95 / p99",
+      "gridPos": { "x": 12, "y": 0, "w": 12, "h": 8 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "fieldConfig": { "defaults": { "unit": "s" }, "overrides": [] },
+      "targets": [
+        { "refId": "A", "legendFormat": "p50", "expr": "histogram_quantile(0.50, sum by (le) (rate(http_server_requests_seconds_bucket[1m])))" },
+        { "refId": "B", "legendFormat": "p95", "expr": "histogram_quantile(0.95, sum by (le) (rate(http_server_requests_seconds_bucket[1m])))" },
+        { "refId": "C", "legendFormat": "p99", "expr": "histogram_quantile(0.99, sum by (le) (rate(http_server_requests_seconds_bucket[1m])))" }
+      ]
+    },
+    {
+      "id": 3, "type": "timeseries", "title": "에러 응답 (5xx) 초당 건수",
+      "gridPos": { "x": 0, "y": 8, "w": 12, "h": 8 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "fieldConfig": { "defaults": { "unit": "reqps" }, "overrides": [] },
+      "targets": [
+        { "refId": "A", "legendFormat": "5xx", "expr": "sum(rate(http_server_requests_seconds_count{status=~\"5..\"}[1m]))" }
+      ]
+    },
+    {
+      "id": 4, "type": "timeseries", "title": "느린 API 상위 5개 (p95)",
+      "gridPos": { "x": 12, "y": 8, "w": 12, "h": 8 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "fieldConfig": { "defaults": { "unit": "s" }, "overrides": [] },
+      "targets": [
+        { "refId": "A", "legendFormat": "{{method}} {{uri}}", "expr": "topk(5, histogram_quantile(0.95, sum by (le, method, uri) (rate(http_server_requests_seconds_bucket[1m]))))" }
+      ]
+    },
+    {
+      "id": 5, "type": "timeseries", "title": "CPU 사용률",
+      "gridPos": { "x": 0, "y": 16, "w": 12, "h": 8 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "fieldConfig": { "defaults": { "unit": "percentunit", "min": 0, "max": 1 }, "overrides": [] },
+      "targets": [
+        { "refId": "A", "legendFormat": "앱(프로세스)", "expr": "process_cpu_usage" },
+        { "refId": "B", "legendFormat": "서버 전체", "expr": "system_cpu_usage" }
+      ]
+    },
+    {
+      "id": 6, "type": "timeseries", "title": "자바 힙 메모리",
+      "gridPos": { "x": 12, "y": 16, "w": 12, "h": 8 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "fieldConfig": { "defaults": { "unit": "bytes" }, "overrides": [] },
+      "targets": [
+        { "refId": "A", "legendFormat": "사용 중", "expr": "sum(jvm_memory_used_bytes{area=\"heap\"})" },
+        { "refId": "B", "legendFormat": "최대", "expr": "sum(jvm_memory_max_bytes{area=\"heap\"})" }
+      ]
+    },
+    {
+      "id": 7, "type": "timeseries", "title": "DB 커넥션 풀 (사용 / 대기 / 최대)",
+      "gridPos": { "x": 0, "y": 24, "w": 12, "h": 8 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "fieldConfig": { "defaults": { "unit": "short", "min": 0 }, "overrides": [] },
+      "targets": [
+        { "refId": "A", "legendFormat": "사용 중", "expr": "hikaricp_connections_active" },
+        { "refId": "B", "legendFormat": "연결 기다리는 요청", "expr": "hikaricp_connections_pending" },
+        { "refId": "C", "legendFormat": "최대", "expr": "hikaricp_connections_max" }
+      ]
+    },
+    {
+      "id": 8, "type": "timeseries", "title": "DB 커넥션 얻는 데 걸린 시간 (평균)",
+      "gridPos": { "x": 12, "y": 24, "w": 12, "h": 8 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "fieldConfig": { "defaults": { "unit": "s" }, "overrides": [] },
+      "targets": [
+        { "refId": "A", "legendFormat": "평균", "expr": "rate(hikaricp_connections_acquire_seconds_sum[1m]) / rate(hikaricp_connections_acquire_seconds_count[1m])" }
+      ]
+    },
+    {
+      "id": 9, "type": "timeseries", "title": "GC 멈춤 시간 (초당)",
+      "gridPos": { "x": 0, "y": 32, "w": 12, "h": 8 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "fieldConfig": { "defaults": { "unit": "s" }, "overrides": [] },
+      "targets": [
+        { "refId": "A", "legendFormat": "GC", "expr": "sum(rate(jvm_gc_pause_seconds_sum[1m]))" }
+      ]
+    },
+    {
+      "id": 10, "type": "timeseries", "title": "스레드 수 / WebSocket 연결 관련 스레드",
+      "gridPos": { "x": 12, "y": 32, "w": 12, "h": 8 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "fieldConfig": { "defaults": { "unit": "short" }, "overrides": [] },
+      "targets": [
+        { "refId": "A", "legendFormat": "살아있는 스레드", "expr": "jvm_threads_live_threads" },
+        { "refId": "B", "legendFormat": "톰캣 작업 스레드 사용 중", "expr": "tomcat_threads_busy_threads" }
+      ]
+    }
+  ]
+}
