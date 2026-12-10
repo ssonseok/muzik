@@ -10,6 +10,7 @@ import org.springframework.messaging.support.MessageBuilder;
 import org.springframework.web.socket.CloseStatus;
 import org.springframework.web.socket.messaging.SessionDisconnectEvent;
 import org.springframework.web.socket.messaging.SessionSubscribeEvent;
+import son.suck.muzik.service.FriendStatusNotifier;
 import son.suck.muzik.service.PresenceService;
 import son.suck.muzik.service.RoomLeaveScheduler;
 
@@ -35,7 +36,7 @@ class WebSocketEventListenerTest {
     @BeforeEach
     void setUp() {
         scheduler = mock(RoomLeaveScheduler.class);
-        listener = new WebSocketEventListener(mock(PresenceService.class), scheduler);
+        listener = new WebSocketEventListener(mock(PresenceService.class), scheduler, mock(FriendStatusNotifier.class));
         session = new HashMap<>();
         session.put("userId", USER);
     }

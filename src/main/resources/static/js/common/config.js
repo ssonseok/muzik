@@ -103,10 +103,27 @@ async function readErrorMessage(response, fallback = '요청을 처리하지 못
 // 접속 상태(Presence) 연결
 // 서버는 "웹소켓이 열려 있는지"로 온라인 여부를 판단한다.
 // 자체 웹소켓이 없는 페이지(게임 메뉴, 마피아 로비, 친구, 마이페이지)도 온라인으로 보이도록
-// 구독 없는 가벼운 STOMP 연결을 하나 열어둔다.
+// 가벼운 STOMP 연결을 하나 열어둔다 (친구 패널이 있는 페이지는 이 연결로 알림을 구독).
 // 자체 웹소켓이 있는 페이지(lobby, game, mafiaRoom)는 스크립트 맨 위에서
 // window.HAS_OWN_SOCKET = true 로 선언해 중복 연결을 막는다.
 // =====================================================
+
+// 이 페이지의 웹소켓이 연결될 때마다(재연결 포함) 실행할 함수 등록 (예: 친구 패널의 알림 구독)
+const socketConnectHandlers = [];
+let connectedSocketClient = null;
+
+function onSocketConnected(handler) {
+    socketConnectHandlers.push(handler);
+    if (connectedSocketClient && connectedSocketClient.connected) {
+        handler(connectedSocketClient);
+    }
+}
+
+/** 웹소켓을 여는 쪽(아래 접속 연결, 노래퀴즈 로비)이 연결 성공 시 호출한다 */
+function notifySocketConnected(client) {
+    connectedSocketClient = client;
+    socketConnectHandlers.forEach(handler => handler(client));
+}
 
 let presenceClient = null;
 let presenceReconnectTimer = null;
@@ -153,7 +170,7 @@ async function startPresenceConnection() {
 
     client.connect(
         { 'Authorization': `Bearer ${localStorage.getItem('accessToken')}` },
-        function () { /* 연결만 유지 (구독 없음) */ },
+        function () { notifySocketConnected(client); },
         function () {
             // 연결 실패·끊김(서버 재시작 등) -> 로그인 상태면 5초 뒤 재연결
             presenceClient = null;

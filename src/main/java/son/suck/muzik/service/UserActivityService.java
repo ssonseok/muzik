@@ -1,12 +1,14 @@
 package son.suck.muzik.service;
 
 import lombok.RequiredArgsConstructor;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import son.suck.muzik.domain.UserStatus;
 import son.suck.muzik.repository.UserStatusRepository;
 
 import java.util.Collection;
+import java.util.List;
 
 /**
  * 활동 상태(DB의 UserStatus: 방 입장/게임 중) 갱신 전용 서비스.
@@ -20,28 +22,37 @@ import java.util.Collection;
 public class UserActivityService {
 
     private final UserStatusRepository userStatusRepository;
+    private final ApplicationEventPublisher eventPublisher;
 
     @Transactional
     public void enterRoom(Long userId, Long roomId) {
         userStatusRepository.findByUserId(userId)
                 .ifPresent(status -> status.updateInRoom(roomId));
+        publishChanged(List.of(userId));
     }
 
     @Transactional
     public void leaveRoom(Long userId) {
         userStatusRepository.findByUserId(userId)
                 .ifPresent(UserStatus::updateOnline);
+        publishChanged(List.of(userId));
     }
 
     @Transactional
     public void startPlaying(Collection<Long> userIds) {
         userIds.forEach(userId -> userStatusRepository.findByUserId(userId)
                 .ifPresent(UserStatus::updatePlaying));
+        publishChanged(userIds);
     }
 
     @Transactional
     public void backToRoom(Collection<Long> userIds, Long roomId) {
         userIds.forEach(userId -> userStatusRepository.findByUserId(userId)
                 .ifPresent(status -> status.updateInRoom(roomId)));
+        publishChanged(userIds);
+    }
+
+    private void publishChanged(Collection<Long> userIds) {
+        eventPublisher.publishEvent(new UserActivityChangedEvent(List.copyOf(userIds)));
     }
 }

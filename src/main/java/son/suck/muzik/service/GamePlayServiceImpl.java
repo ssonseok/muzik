@@ -3,6 +3,7 @@ package son.suck.muzik.service;
 import lombok.Getter;
 import lombok.RequiredArgsConstructor;
 import lombok.Setter;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import son.suck.muzik.domain.*;
@@ -25,6 +26,7 @@ public class GamePlayServiceImpl implements GamePlayService {
     private final UsersRepository usersRepository;
     private final MusicRepository musicRepository;
     private final MuzikRecordService muzikRecordService;
+    private final ApplicationEventPublisher eventPublisher;
 
     private final Map<Long, GameSession> activeGames = new ConcurrentHashMap<>();
 
@@ -95,6 +97,7 @@ public class GamePlayServiceImpl implements GamePlayService {
                 status.updatePlaying();
             }
         });
+        publishActivityChanged(gameRoom);
 
         GameSession gameSession = new GameSession(quizSet);
         activeGames.put(gameRoom.getId(), gameSession);
@@ -289,7 +292,14 @@ public class GamePlayServiceImpl implements GamePlayService {
                 status.updateInRoom(gameRoom.getId());
             }
         });
+        publishActivityChanged(gameRoom);
         return true;
+    }
+
+    /** 참가자들의 상태(게임 중/방 안)가 바뀌었음을 친구 패널에 알린다 (커밋 후 전송) */
+    private void publishActivityChanged(GameRoom gameRoom) {
+        eventPublisher.publishEvent(new UserActivityChangedEvent(
+                gameRoom.getParticipants().stream().map(p -> p.getUser().getId()).toList()));
     }
 
     private String scoreBoard(GameRoom gameRoom) {

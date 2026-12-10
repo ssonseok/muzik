@@ -8,6 +8,7 @@ import org.springframework.stereotype.Component;
 import org.springframework.web.socket.messaging.SessionConnectEvent;
 import org.springframework.web.socket.messaging.SessionDisconnectEvent;
 import org.springframework.web.socket.messaging.SessionSubscribeEvent;
+import son.suck.muzik.service.FriendStatusNotifier;
 import son.suck.muzik.service.PresenceService;
 import son.suck.muzik.service.RoomLeaveScheduler;
 
@@ -28,6 +29,7 @@ public class WebSocketEventListener {
 
     private final PresenceService presenceService;
     private final RoomLeaveScheduler roomLeaveScheduler;
+    private final FriendStatusNotifier friendStatusNotifier;
 
     /**
      * 웹소켓 연결 -> 접속 세션 등록 (메모리)
@@ -42,6 +44,7 @@ public class WebSocketEventListener {
 
         if (userId != null) {
             presenceService.connected(userId, headerAccessor.getSessionId());
+            friendStatusNotifier.statusChanged(userId);
         }
     }
 
@@ -65,6 +68,9 @@ public class WebSocketEventListener {
         Long roomId = (Long) attributes.get("roomId");
         Long userId = (Long) attributes.get("userId");
 
+        if (userId != null) {
+            friendStatusNotifier.disconnected(userId);
+        }
         if (roomId != null && userId != null) {
             roomLeaveScheduler.scheduleLeave(roomId, userId);
         }
