@@ -43,6 +43,8 @@ public class SecurityConfig {
                         .requestMatchers("/api/users/signup", "/api/users/login").permitAll()
                         .requestMatchers("/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html").permitAll()
                         .requestMatchers("/ws/**", "/ws").permitAll()
+                        // 모니터링 수집용. 운영에서는 별도 관리 포트(8081)로만 열려 있고 Caddy 는 이 포트를 프록시하지 않는다
+                        .requestMatchers("/actuator/**").permitAll()
 
                         // 그 외 모든 API(/api/rooms, /api/friends, /api/mafia 등)는 JWT 인증 필요
                         .anyRequest().authenticated()
