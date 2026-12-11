@@ -46,7 +46,8 @@ class GamePlayServiceImplTest {
                 mock(GameParticipantRepository.class),
                 mock(UsersRepository.class),
                 musicRepository,
-                mock(MuzikRecordService.class)
+                mock(MuzikRecordService.class),
+                mock(org.springframework.context.ApplicationEventPublisher.class)
         );
 
         room = Fixtures.muzikRoom(ROOM);

@@ -26,3 +26,18 @@ docker compose down -v    # 데이터까지 지우기
 - 서버 cron 으로 매일 새벽 4시에 실행: `0 4 * * * /home/ubuntu/muzik/deploy/backup.sh >> /home/ubuntu/backup.log 2>&1`
 - 복구: `zcat 백업파일.sql.gz | docker compose exec -T db sh -c 'mysql -uroot -p"$MYSQL_ROOT_PASSWORD" muzik'`
 - 같은 서버 디스크에만 두면 서버가 사라질 때 같이 잃으므로, 중요해지면 S3 로 복사한다 (다음 단계).
+
+## 모니터링 (Prometheus + Grafana)
+
+앱은 관리 포트 `8081`(`/actuator/prometheus`)로 지표를 내보낸다. 이 포트는 Caddy 가 프록시하지 않아 인터넷에서는 보이지 않는다.
+
+```
+docker compose -f docker-compose.yml -f docker-compose.monitoring.yml up -d
+```
+
+- Grafana: `http://localhost:3000` (계정 `admin`, 비밀번호는 `.env` 의 `GRAFANA_PASSWORD`, 없으면 `admin`) → 대시보드 "muzik 서버 개요"
+- Prometheus: `http://localhost:9090`
+- 서버(EC2)에서는 두 포트 모두 `127.0.0.1` 에만 열려 있다. DB 와 같은 방식으로 SSH 터널로 접속한다:
+  `ssh -i <키> -L 3000:localhost:3000 ubuntu@<서버IP>` 후 브라우저에서 `http://localhost:3000`
+- 대시보드: RPS, p50/p95/p99, 5xx, 느린 API 상위 5, CPU, 힙, DB 커넥션 풀(사용/대기/최대), 커넥션 획득 시간, GC, 스레드
+- 운영 서버(t3.small)에는 메모리가 빠듯하다. 상시 켜 두지 말고 측정할 때만 띄우거나, 부하 테스트용 별도 환경에서 쓴다.

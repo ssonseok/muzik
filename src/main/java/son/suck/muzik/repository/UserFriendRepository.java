@@ -18,6 +18,11 @@ public interface UserFriendRepository extends JpaRepository<UserFriend, Long> {
             "WHERE uf.currentUser.id = :currentUserId AND uf.status = :status")
     List<UserFriend> findByCurrentUserIdAndStatus(@Param("currentUserId") Long currentUserId, @Param("status") String status);
 
+    // 이 사용자를 친구로 둔 사람들의 id (상태 변경 알림 대상)
+    @Query("SELECT uf.currentUser.id FROM UserFriend uf " +
+            "WHERE uf.friendUser.id = :friendUserId AND uf.status = 'ACCEPTED'")
+    List<Long> findUserIdsHavingFriend(@Param("friendUserId") Long friendUserId);
+
     // 이미 요청을 보냈거나 친구 상태인지 확인
     boolean existsByCurrentUserIdAndFriendUserId(Long currentUserId, Long friendUserId);
     //요청 확인

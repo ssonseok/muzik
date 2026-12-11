@@ -10,6 +10,7 @@ const createRoomModal = document.getElementById('createRoomModal');
 const createRoomForm = document.getElementById('createRoomForm');
 
 let stompClient = null;
+let lobbyReconnectTimer = null;
 
 // ---------------- 방 목록 ----------------
 
@@ -189,8 +190,16 @@ function connectLobbySocket() {
         stompClient.subscribe('/topic/lobby', function (message) {
             renderRoomList(JSON.parse(message.body));
         });
+        notifySocketConnected(stompClient);   // 친구 패널 알림 구독
     }, function () {
-        // 연결이 끊겨도 [새로고침]으로 목록을 볼 수 있다
+        // 끊기면 5초 뒤 재연결 (그동안 바뀐 방 목록도 다시 조회)
+        clearTimeout(lobbyReconnectTimer);
+        lobbyReconnectTimer = setTimeout(() => {
+            if (isLoggedIn()) {
+                fetchRooms();
+                connectLobbySocket();
+            }
+        }, 5000);
     });
 }
 

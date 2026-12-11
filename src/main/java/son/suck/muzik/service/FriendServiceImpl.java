@@ -1,6 +1,7 @@
 package son.suck.muzik.service;
 
 import lombok.RequiredArgsConstructor;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import son.suck.muzik.domain.UserFriend;
@@ -23,6 +24,7 @@ public class FriendServiceImpl implements FriendService{
     private final UserFriendRepository userFriendRepository;
     private final UsersRepository usersRepository;
     private final PresenceService presenceService;
+    private final ApplicationEventPublisher eventPublisher;
 
     @Override
     @Transactional
@@ -99,6 +101,8 @@ public class FriendServiceImpl implements FriendService{
 
             userFriendRepository.save(reverseFriend);
         }
+
+        eventPublisher.publishEvent(new FriendAcceptedEvent(currentUserId, request.getCurrentUser().getId()));
     }
 
     @Override
