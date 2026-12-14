@@ -43,11 +43,11 @@
 | 분류 | 기술 |
 |---|---|
 | Backend | Java 17, Spring Boot 3.5, Spring Security, Spring Data JPA, JWT, WebSocket/STOMP |
-| Frontend | HTML, CSS, JavaScript (프레임워크 없음) |
+| Frontend | HTML, CSS, JavaScript |
 | Database | MySQL 8.0 |
 | Infra | AWS EC2, Docker Compose, Caddy (HTTPS), Cloudflare DNS |
 | 측정·모니터링 | k6, Actuator, Prometheus, Grafana |
-| Test | JUnit 5, Mockito, H2 |
+| Test | JUnit 5, Mockito |
 
 ---
 
