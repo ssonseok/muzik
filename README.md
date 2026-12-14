@@ -9,7 +9,7 @@
 |---|---|
 | **요청 84% 감소** | 친구 목록 3초 폴링을 WebSocket 알림으로 전환 (접속자 1,000명 기준, 284 → 45 RPS) |
 | **SQL 96% 감소** | 마피아 방 입장 시 N+1과 중복 조회 제거 (198 → 7개) |
-| **AWS 이전** | Cloudtype → EC2 + Docker Compose, HTTPS 자동 발급 |
+| **AWS 배포** | Cloudtype에서 AWS EC2로 이전, Docker로 실행, HTTPS 적용 |
 
 ## Navigation
 
@@ -45,7 +45,7 @@
 | Backend | Java 17, Spring Boot 3.5, Spring Security, Spring Data JPA, JWT, WebSocket/STOMP |
 | Frontend | HTML, CSS, JavaScript (프레임워크 없음) |
 | Database | MySQL 8.0 |
-| Infra | AWS EC2, Docker Compose, Caddy (HTTPS), Cloudflare DNS |
+| Infra | AWS EC2, Docker, Caddy, Cloudflare DNS |
 | 측정·모니터링 | k6, Actuator, Prometheus, Grafana |
 | Test | JUnit 5, Mockito, H2 |
 
@@ -53,17 +53,7 @@
 
 ## 시스템 아키텍처
 
-```mermaid
-flowchart LR
-    B[브라우저] -- "HTTPS / WSS" --> C
-    subgraph EC2["AWS EC2 · Docker Compose"]
-        C[Caddy<br/>리버스 프록시 · 인증서 자동 발급] --> A[Spring Boot<br/>REST · STOMP]
-        A --> D[(MySQL 8.0)]
-        P[Prometheus<br/>측정 시에만] -. "관리 포트 8081" .-> A
-        G[Grafana] -.-> P
-    end
-    B -. "영상 재생" .-> Y[YouTube]
-```
+![시스템 아키텍처](./images/architecture.png)
 
 - 인터넷에는 80/443(Caddy)만 열려 있습니다. DB와 모니터링 화면은 서버 안(127.0.0.1)에서만 접근할 수 있고 SSH 터널로 접속합니다.
 - 진행 중인 게임 상태(라운드, 투표, 타이머)는 서버 메모리에 두고, 종료된 게임의 결과만 DB에 저장합니다.
@@ -81,12 +71,12 @@ flowchart LR
 | 접속자 1,000명 | 개선 전 | 개선 후 |
 |---|---:|---:|
 | 초당 요청 수 | 284 | **45 (-84%)** |
-| 앱 CPU (제한 120%) | 118% | **37%** |
-| p95 응답 시간 | 98 ms | **8 ms** |
-| CPU가 한계에 닿는 접속자 | 약 1,000명 | **약 2,500명** |
+| 서버 CPU 사용률 (최대 120%) | 118% | **37%** |
+| 응답 시간 | 98 ms | **8 ms** |
+| 버틸 수 있는 접속자 | 약 1,000명 | **약 2,500명** |
 
-> k6 가상 부하 테스트이며, 운영 서버가 아니라 CPU·메모리를 제한한 로컬 Docker 환경에서 측정했습니다.
-> 접속자 3,000명에서는 메모리 부족으로 앱이 종료되어, 다음 병목은 메모리입니다.
+> k6로 가상 접속자를 만들어 내 PC의 Docker에서 측정했습니다(운영 서버 아님). 응답 시간은 느린 상위 5% 기준(p95)입니다.
+> 접속자 3,000명에서는 메모리가 부족해 서버가 종료됐습니다. 다음에 개선할 부분입니다.
 > 조건과 전체 결과: [docs/load-test.md](docs/load-test.md)
 
 ### 2. 마피아 방 입장 시 쿼리 폭증
@@ -113,24 +103,19 @@ SQL 수는 테스트(`MafiaRoomQueryCountTest`)로 고정해 다시 늘어나면
 - **원인:** 나간 참가자의 행을 바로 삭제해, 밤 결과를 정산할 때 없는 데이터를 참조했습니다.
 - **해결:** 재현 테스트를 먼저 작성한 뒤, 삭제 대신 이탈 표시를 하고 즉시 승패를 판정하도록 바꿨습니다. 단계별 정산의 예외가 게임 전체를 멈추지 않게 격리했습니다.
 
-### 부하 테스트 수치가 실제보다 나쁘게 나온 문제
-- **증상:** 개선 전 1,000명의 p95가 2.3~4.2초로 측정됐습니다.
-- **원인:** 서버를 켠 직후 JVM이 JIT 컴파일에 CPU를 쓰고 있었습니다. 스레드별 CPU 시간에서 C2 컴파일러가 가장 많았습니다.
-- **해결:** 예열 절차를 정하고 다시 측정했습니다. 같은 조건의 p95는 98 ms였습니다.
-
 ---
 
 ## 주요 구현
 
 ### 게임 공통 구조
 - 방 생성·입장·퇴장·방장 위임을 `RoomService` 하나로 처리하고, `RoomChangedEvent`로 게임별 후처리를 분리했습니다.
-- 라이어 게임은 공통 방 로직을 수정하지 않고 추가했습니다. 모드(일반/바보/스파이)는 전략 패턴으로 나눴습니다.
+- 라이어 게임은 공통 방 코드를 수정하지 않고 추가했습니다.
 - 연결이 끊기면 5초를 기다린 뒤 퇴장 처리해 새로고침해도 자리가 유지됩니다.
 
 ### 서버가 진행하는 게임
 - `ThreadPoolTaskScheduler`로 게임 단계를 자동 전환합니다. 결과 계산 API는 열지 않고 서버 타이머만 계산합니다.
 - 역할·카드 같은 비밀 정보는 방 전체 채널이 아니라 해당 사용자에게만 전송합니다.
-- 라이어 게임은 방 단위 동기화와 타이머 버전으로, 이미 끝난 단계의 예약 작업을 무시합니다.
+- 게임 단계가 먼저 넘어가면, 이전 단계에 예약된 작업은 실행하지 않습니다.
 
 ### 인증·인가
 - JWT(만료 연장 방식)와 BCrypt를 사용하고, 기존 평문 비밀번호는 로그인 시 자동으로 암호화해 이관했습니다.
@@ -139,36 +124,14 @@ SQL 수는 테스트(`MafiaRoomQueryCountTest`)로 고정해 다시 늘어나면
 
 ### 게임 기록과 통계
 - 공통 기록(`game_record`)에 게임별 상세 테이블을 1:1로 붙여, 게임이 늘어도 공통 테이블을 바꾸지 않습니다.
-- 누적 통계는 `INSERT … ON DUPLICATE KEY UPDATE`로 원자적으로 갱신하고, 원본 `GROUP BY` 결과와 일치하는지 테스트합니다.
+- 누적 통계는 여러 게임이 동시에 끝나도 값이 어긋나지 않게 DB에서 바로 더하고, 원본 기록과 일치하는지 테스트합니다.
 - 한 게임의 결과는 한 번만 기록됩니다.
 
 ---
 
 ## 데이터베이스
 
-```mermaid
-erDiagram
-    users ||--|| user_status : "활동 상태"
-    users ||--o{ user_friend : "친구"
-    users ||--o{ game_participant : "참가"
-    game_room ||--o{ game_participant : "참가자"
-    game_room ||--o| liar_room_config : "라이어 모드"
-
-    game_record ||--|{ game_record_player : "참가자 결과"
-    users ||--o{ game_record_player : "전적"
-    game_record ||--o| muzik_record_detail : ""
-    game_record ||--o| mafia_record_detail : ""
-    game_record ||--o| liar_record_detail : ""
-    game_record_player ||--o| muzik_player_result : ""
-    game_record_player ||--o| mafia_player_result : ""
-    game_record_player ||--o| liar_player_result : ""
-
-    users ||--o{ user_game_stats : "게임별 누적"
-    users ||--o| muzik_user_stats : ""
-    users ||--o{ muzik_genre_stats : ""
-    users ||--o{ mafia_role_stats : ""
-    users ||--o{ liar_role_stats : ""
-```
+![ERD](./images/suckersonERD.png)
 
 | 구분 | 테이블 | 설명 |
 |---|---|---|
@@ -176,15 +139,15 @@ erDiagram
 | 게임방 | `game_room`, `game_participant`, `liar_room_config` | 방 설정과 진행 상태, 참가자 |
 | 기록 | `game_record`, `game_record_player`, `*_record_detail`, `*_player_result` | 끝난 게임의 공통 기록과 게임별 상세 |
 | 통계 | `user_game_stats`, `*_stats` | 전적 화면용 누적 집계 |
-| 콘텐츠 | `music`, `liar_word` | 퀴즈 곡, 라이어 제시어 (위 그림에서는 생략) |
+| 콘텐츠 | `music`, `liar_word` | 퀴즈 곡, 라이어 제시어 |
 
 ---
 
 ## 배포
 
 - **주소:** https://suckerson.shop
-- **환경:** AWS EC2(Ubuntu) 1대에 Docker Compose로 `app`, `db`, `caddy` 실행
-- 멀티 스테이지 Dockerfile, 비루트 컨테이너, 비밀값은 서버의 환경변수 파일에만 보관
+- **환경:** AWS EC2(Ubuntu) 1대에서 Docker로 서버, DB, 웹 서버 실행
+- 비밀번호 같은 설정값은 서버에만 보관
 - DB 백업 스크립트(`deploy/backup.sh`)와 복구 방법 문서화
 
 배포와 모니터링 방법: [docs/deploy.md](docs/deploy.md)
